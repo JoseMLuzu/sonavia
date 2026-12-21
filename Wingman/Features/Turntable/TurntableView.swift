@@ -4,6 +4,7 @@ import UIKit
 struct TurntableView: View {
     let catalog: AlbumCatalog
     @ObservedObject var host: TurntableHost
+    @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var album: Album? {
@@ -12,45 +13,48 @@ struct TurntableView: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let landscape = proxy.size.width > proxy.size.height * 1.12
-            ScrollView {
-                VStack(spacing: 24) {
-                    header
-                    if landscape {
-                        HStack(alignment: .center, spacing: 26) {
-                            deck
-                                .frame(width: min((proxy.size.width - 82) * 0.61, max(240, (proxy.size.height - 290) * 1.12)))
-                            sleeve
-                                .frame(maxWidth: .infinity)
-                        }
-                    } else {
-                        VStack(spacing: 22) {
-                            deck
-                                .frame(maxWidth: min(650, max(280, (proxy.size.height - 395) * 1.12)))
-                            sleeveCompact
-                                .frame(maxWidth: 650)
-                        }
+            let width = proxy.size.width
+            let height = proxy.size.height
+            let wide = width > height * 1.12 && width >= 820 && height >= 550 && !textSize.isAccessibilitySize
+            let radius = wide ? min(width * 0.315, height * 0.437) : min(width * 0.415, height * 0.32)
+            if wide {
+                ZStack(alignment: .top) {
+                    deck(radius)
+                        .position(x: width * 0.35, y: height * 0.51)
+                    ScrollView {
+                        panel(side: width * 0.23, compact: false)
+                            .frame(minHeight: height - 80)
                     }
-                    transport
-                    if host.permissionDenied {
-                        Text(permissionMessage)
-                            .font(.footnote)
-                            .foregroundColor(WingmanColor.amber)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
+                    .scrollIndicators(.hidden)
+                    .frame(width: width * 0.25, height: height - 80)
+                    .position(x: width * 0.847, y: height * 0.5 + 28)
+                    header.padding(.horizontal, width * 0.03)
                 }
-                .padding(landscape ? 28 : 24)
-                .frame(minHeight: proxy.size.height)
-                .frame(maxWidth: 1250)
-                .frame(maxWidth: .infinity)
+            } else {
+                ScrollView {
+                    VStack(spacing: 34) {
+                        header
+                        deck(radius)
+                        panel(side: min(width - 48, 500), compact: true)
+                    }
+                    .padding(.horizontal, 20).padding(.bottom, 24)
+                }
             }
-            .scrollIndicators(.hidden)
         }
+        .foregroundColor(Color(white: 0.94))
         .background {
-            LinearGradient(colors: [WingmanColor.panel, WingmanColor.background, .black],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
-                .ignoresSafeArea()
+            let art = album.flatMap { catalog.resource(named: $0.artwork) }
+            ZStack {
+                Color(white: 0.043)
+                ZStack {
+                    RadialGradient(colors: [art == nil ? Color(white: 0.15) : ArtCache.tint(art).opacity(0.48), .clear],
+                                   center: .topLeading, startRadius: 0, endRadius: 820)
+                    RadialGradient(colors: [art == nil ? Color(white: 0.11) : ArtCache.tint(art, sampleRight: true).opacity(0.36), .clear],
+                                   center: .bottomTrailing, startRadius: 0, endRadius: 770)
+                }.id(art).transition(.opacity)
+            }.ignoresSafeArea().animation(.easeInOut(duration: reduceMotion ? 0.1 : 0.35), value: art)
         }
+        .statusBarHidden()
         .alert("Pair this iPhone?", isPresented: Binding(
             get: { host.pairing != nil }, set: { _ in }
         ), presenting: host.pairing) { request in
@@ -62,341 +66,293 @@ struct TurntableView: View {
     }
 
     private var header: some View {
-        HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 5) {
-                Text("WINGMAN")
-                    .font(.system(size: 22, weight: .semibold, design: .monospaced))
-                    .tracking(5)
-                    .foregroundColor(WingmanColor.paper)
-                Text("VINYL TURNTABLE")
-                    .font(.system(.caption2, design: .monospaced))
-                    .tracking(3)
-                    .foregroundColor(WingmanColor.muted)
-            }
-            Spacer()
-            HStack(spacing: 10) {
-                StatusLight(active: host.connected)
-                Text(host.status)
-                    .font(.system(.subheadline, design: .monospaced))
-                    .foregroundColor(WingmanColor.paper)
-                    .lineLimit(2)
+        VStack(alignment: .trailing) {
+            HStack {
+                Text("Wingman").font(.title2.weight(.light)).tracking(1)
+                    .padding(.leading, 44)
+                Spacer()
                 Menu {
                     Button("Retry network") { host.start() }
                     if host.rememberedController {
                         Button("Forget paired iPhone", role: .destructive) { host.forgetController() }
                     }
                 } label: {
-                    Image(systemName: "ellipsis.circle")
-                        .font(.title2)
-                        .foregroundColor(WingmanColor.muted)
-                        .frame(width: 44, height: 44)
-                }
-                .accessibilityLabel("Turntable settings")
+                    Label(host.status, systemImage: "iphone").font(.subheadline)
+                        .frame(minHeight: 44)
+                }.accessibilityHint("Turntable settings")
             }
-        }
+            if host.permissionDenied {
+                Text(permissionMessage).font(.footnote).frame(maxWidth: 320)
+            }
+        }.padding(.top, 6)
     }
 
-    private var deck: some View {
-        TurntableDeck(album: album, catalog: catalog, state: host.playback, reduceMotion: reduceMotion)
-            .aspectRatio(1.12, contentMode: .fit)
-            .accessibilityLabel("Turntable, \(host.playback.phase.label)")
+    private func deck(_ radius: CGFloat) -> some View {
+        Platter(radius: radius, album: album, catalog: catalog, state: host.playback)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Turntable, " + host.playback.phase.label)
     }
 
-    private var sleeve: some View {
-        VStack(alignment: .leading, spacing: 15) {
-            HStack {
-                Text("RECORD SLEEVE")
-                    .font(.system(.caption, design: .monospaced).weight(.medium))
-                    .tracking(2)
-                Spacer()
-                Text("33⅓ RPM")
-                    .font(.system(.caption, design: .monospaced))
-            }
-            .foregroundColor(WingmanColor.muted)
-
-            if let album = album {
-                AlbumCover(album: album, catalog: catalog)
-                    .clipShape(RoundedRectangle(cornerRadius: 3))
-                    .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(.white.opacity(0.14)))
-                    .shadow(color: .black.opacity(0.65), radius: 14, y: 9)
-                    .frame(maxWidth: 360)
-                    .id(album.id)
-                    .transition(.opacity)
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(album.title)
-                        .font(.system(.largeTitle, design: .serif).weight(.semibold))
-                        .foregroundColor(WingmanColor.paper)
-                    Text(album.artist)
-                        .font(.title3)
-                        .foregroundColor(WingmanColor.muted)
-                    Text("\(album.year) · \(album.genre)")
-                        .font(.caption)
-                        .foregroundColor(WingmanColor.muted)
+    @ViewBuilder private func panel(side: CGFloat, compact: Bool) -> some View {
+        if let album = album {
+            let state = host.playback
+            let track = album.tracks.first { $0.id == state.trackID }
+            let loading = state.phase == .loading
+            VStack(alignment: .leading, spacing: 20) {
+                let cover = GalleryCover(album: album, catalog: catalog)
+                    .shadow(color: .black.opacity(0.6), radius: 10, y: 8)
+                    .accessibilityLabel(album.title)
+                let metadata = VStack(alignment: .leading, spacing: 5) {
+                    Text(loading ? album.title : track?.title ?? album.title).font(.title)
+                    Text(album.artist).font(.title3).foregroundStyle(.secondary)
                 }
-            } else {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(WingmanColor.background)
-                    RoundedRectangle(cornerRadius: 4)
-                        .strokeBorder(WingmanColor.metal, style: StrokeStyle(lineWidth: 1, dash: [6, 7]))
-                    VStack(spacing: 14) {
-                        Image(systemName: "opticaldisc")
-                            .font(.system(size: 56, weight: .ultraLight))
-                        Text("Awaiting record")
-                            .font(.system(.title2, design: .serif))
+                if compact && !textSize.isAccessibilitySize {
+                    HStack(spacing: 18) {
+                        cover.frame(width: side * 0.28)
+                        metadata
                     }
-                    .foregroundColor(WingmanColor.muted)
+                } else {
+                    cover.frame(width: compact ? side * 0.45 : side)
+                    metadata
                 }
-                .aspectRatio(1, contentMode: .fit)
-                .frame(maxWidth: 360)
-                Text("Select a record on your iPhone.")
-                    .font(.title3)
-                    .foregroundColor(WingmanColor.paper)
-                Text("The turntable is available on your local network.")
-                    .font(.subheadline)
-                    .foregroundColor(WingmanColor.muted)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: album?.id)
-    }
-
-    private var sleeveCompact: some View {
-        HStack(alignment: .center, spacing: 17) {
-            if let album = album {
-                AlbumCover(album: album, catalog: catalog)
-                    .frame(width: 124, height: 124)
-                    .clipShape(RoundedRectangle(cornerRadius: 4))
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("RECORD SLEEVE")
-                        .font(.system(.caption, design: .monospaced))
-                        .tracking(2)
-                        .foregroundColor(WingmanColor.muted)
-                    Text(album.title)
-                        .font(.system(.title, design: .serif).weight(.semibold))
-                        .foregroundColor(WingmanColor.paper)
-                    Text(album.artist)
-                        .font(.headline)
-                        .foregroundColor(WingmanColor.muted)
+                if loading {
+                    HStack { ProgressView(); Text("Loading record…") }
+                        .frame(maxWidth: .infinity, minHeight: 112)
+                } else {
+                    if let error = state.error { Text(error).font(.callout) }
+                    DeckControls(state: state, send: host.handle).id(state.trackID)
                 }
-            } else {
-                Image(systemName: "opticaldisc")
-                    .font(.system(size: 40, weight: .ultraLight))
-                    .foregroundColor(WingmanColor.amber)
-                    .frame(width: 88, height: 88)
-                    .background(WingmanColor.background, in: RoundedRectangle(cornerRadius: 5))
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Awaiting record")
-                        .font(.system(.title2, design: .serif))
-                        .foregroundColor(WingmanColor.paper)
-                    Text("Select a record on your iPhone.")
-                        .font(.subheadline)
-                        .foregroundColor(WingmanColor.muted)
-                }
-            }
-            Spacer(minLength: 0)
-        }
-    }
-
-    private var transport: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 5) {
-                    HStack(spacing: 7) {
-                        StatusLight(active: host.playback.phase == .playing)
-                        Text(host.playback.phase.label.uppercased())
-                            .font(.system(.caption, design: .monospaced).weight(.semibold))
-                            .tracking(1.5)
-                            .foregroundColor(WingmanColor.amber)
-                    }
-                    let track = album?.tracks.first { $0.id == host.playback.trackID }
-                    Text(track?.title ?? "No record loaded")
-                        .font(.system(.title2, design: .serif).weight(.semibold))
-                        .foregroundColor(WingmanColor.paper)
-                }
-                Spacer()
-                TransportControls(state: host.playback, enabled: true, action: host.handle)
-            }
-            PlaybackProgress(state: host.playback)
-            if let error = host.playback.error {
-                Text(error).font(.footnote).foregroundColor(WingmanColor.amber)
-            }
-        }
-        .padding(20)
-        .background {
-            RoundedRectangle(cornerRadius: 14)
-                .fill(LinearGradient(colors: [WingmanColor.panel, WingmanColor.background],
-                                     startPoint: .top, endPoint: .bottom))
-                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(WingmanColor.metal, lineWidth: 1))
+            }.frame(width: side, alignment: .leading)
+        } else {
+            VStack(spacing: 9) {
+                HStack(spacing: 0) {
+                    Rectangle().stroke().frame(width: 68, height: 68)
+                    ZStack {
+                        Circle().stroke()
+                        Circle().stroke().padding(18)
+                    }.frame(width: 60, height: 60).offset(x: -30).clipped()
+                        .frame(width: 30, alignment: .leading).clipped()
+                }.padding(.bottom, 16).accessibilityHidden(true)
+                Text("Choose a record").font(.title2)
+                Text("From your iPhone").foregroundStyle(.secondary)
+            }.multilineTextAlignment(.center)
         }
     }
 }
 
-private struct TurntableDeck: View {
+private struct DeckControls: View {
+    let state: PlaybackState
+    let send: (PlaybackCommand) -> Void
+    @State private var scrub: Double?
+
+    var body: some View {
+        VStack(spacing: 6) {
+            let duration = max(state.duration, 0.01)
+            Slider(value: Binding(get: { scrub ?? min(duration, state.elapsed) }, set: { scrub = $0 }),
+                   in: 0...duration, onEditingChanged: { editing in
+                if !editing, let value = scrub {
+                    send(.seek(value))
+                    scrub = nil
+                }
+            })
+            .tint(.white).frame(minHeight: 44)
+            .disabled(state.error != nil || state.phase == .finished || state.duration <= 0)
+            .accessibilityLabel("Track position")
+            .accessibilityValue(timeLabel(scrub ?? state.elapsed))
+            HStack {
+                Text(timeLabel(scrub ?? state.elapsed))
+                Spacer()
+                Text(timeLabel(state.duration))
+            }.font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            HStack {
+                control("backward.end.fill", "Previous track", .previous)
+                Spacer()
+                if state.phase == .playing {
+                    control("pause.fill", "Pause", .pause).font(.largeTitle)
+                } else {
+                    control("play.fill", "Play", .play).font(.largeTitle)
+                }
+                Spacer()
+                control("forward.end.fill", "Next track", .next)
+            }.font(.title2).padding(.top, 16).padding(.horizontal, 12)
+        }
+    }
+
+    private func control(_ symbol: String, _ label: String, _ command: PlaybackCommand) -> some View {
+        Button { send(command) } label: {
+            Image(systemName: symbol).frame(minWidth: 48, minHeight: 48).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityLabel(label)
+    }
+}
+
+private struct Platter: View {
+    let radius: CGFloat
     let album: Album?
     let catalog: AlbumCatalog
     let state: PlaybackState
-    let reduceMotion: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var progress: Double {
+        guard let album = album, let index = album.tracks.firstIndex(where: { $0.id == state.trackID }) else { return 0 }
+        let fraction = min(1, max(0, state.elapsed / max(0.01, state.duration)))
+        if album.tracks.allSatisfy({ $0.duration > 0 }) {
+            let before = album.tracks.prefix(index).reduce(0) { $0 + $1.duration }
+            return (before + album.tracks[index].duration * fraction) / album.duration
+        }
+        return (Double(index) + fraction) / Double(album.tracks.count)
+    }
+
+    private var armAngle: Double {
+        guard state.phase == .playing || (state.phase == .paused && state.error == nil) else { return 0 }
+        // Triangle from spindle to pivot to stylus, in units of platter radius.
+        let distance = hypot(0.97, 0.82)
+        let length = 1.41
+        let groove = 0.935 - 0.53 * progress
+        return atan2(0.97, 0.82) - acos((distance * distance + length * length - groove * groove) / (2 * distance * length))
+    }
 
     var body: some View {
-        GeometryReader { proxy in
-            let width = proxy.size.width
-            let height = proxy.size.height
-            let diameter = min(width * 0.73, height * 0.84)
-            let center = CGPoint(x: width * 0.44, y: height * 0.51)
-            ZStack {
-                RoundedRectangle(cornerRadius: 18)
-                    .fill(LinearGradient(colors: [Color(white: 0.28), Color(white: 0.16), Color(white: 0.09)],
-                                         startPoint: .topLeading, endPoint: .bottomTrailing))
-                Canvas { context, size in
-                    for y in stride(from: 0.0, through: size.height, by: 2.0) {
-                        var line = Path()
-                        line.move(to: CGPoint(x: 0, y: y))
-                        line.addLine(to: CGPoint(x: size.width, y: y))
-                        context.stroke(line, with: .color(.white.opacity(0.022)), lineWidth: 0.5)
-                    }
+        ZStack {
+            Circle().fill(metal).shadow(color: .black, radius: 20, y: 18)
+            Circle().fill(Color(white: 0.055)).padding(radius * 0.008)
+            Image(uiImage: SurfaceTexture.mat).resizable().padding(radius * 0.018)
+            if let album = album {
+                ZStack {
+                    Circle().fill(Color(white: 0.027))
+                    Circle().fill(SurfaceTexture.glints)
+                    Image(uiImage: SurfaceTexture.grooves).resizable()
+                    Circle().fill(Color(white: 0.035)).frame(width: radius * 0.78)
+                    SpinningLabel(album: album, catalog: catalog, playing: state.phase == .playing)
+                        .frame(width: radius * 0.66, height: radius * 0.66)
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 18))
-                RoundedRectangle(cornerRadius: 18).strokeBorder(.white.opacity(0.15), lineWidth: 1)
-                Circle()
-                    .fill(AngularGradient(colors: [.black, Color(white: 0.43), .black, Color(white: 0.38), .black],
-                                          center: .center))
-                    .frame(width: diameter + 13, height: diameter + 13)
-                    .shadow(color: .black.opacity(0.8), radius: 13, x: 2, y: 7)
-                    .position(center)
-                Circle()
-                    .fill(RadialGradient(colors: [Color(white: 0.15), Color(white: 0.06)], center: .center,
-                                         startRadius: 3, endRadius: diameter / 2))
-                    .frame(width: diameter, height: diameter)
-                    .overlay(Circle().strokeBorder(Color(white: 0.35), lineWidth: 1))
-                    .position(center)
-
-                if let album = album {
-                    RecordDisc(album: album, catalog: catalog, playing: state.phase == .playing,
-                               reduceMotion: reduceMotion)
-                        .frame(width: diameter - 5, height: diameter - 5)
-                        .position(center)
-                        .offset(y: state.phase == .loading && !reduceMotion ? -12 : 0)
-                        .id(album.id)
-                        .transition(reduceMotion ? .identity : .asymmetric(
-                            insertion: .offset(x: -32, y: -55).combined(with: .scale(scale: 0.83)).combined(with: .opacity),
-                            removal: .opacity))
-                }
-                Circle()
-                    .fill(LinearGradient(colors: [.white, .gray, .black], startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .frame(width: 10, height: 10)
-                    .position(center)
-
-                Tonearm(engagement: state.phase == .playing ? 1 : 0)
-                    .stroke(.black.opacity(0.6), style: StrokeStyle(lineWidth: 10, lineCap: .round, lineJoin: .round))
-                    .offset(x: 2, y: 5)
-                Tonearm(engagement: state.phase == .playing ? 1 : 0)
-                    .stroke(LinearGradient(colors: [.white, .gray, Color(white: 0.6)], startPoint: .topLeading, endPoint: .bottomTrailing),
-                            style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
-                Circle()
-                    .fill(RadialGradient(colors: [Color(white: 0.5), Color(white: 0.12)], center: .topLeading,
-                                         startRadius: 2, endRadius: 38))
-                    .overlay(Circle().strokeBorder(Color(white: 0.54), lineWidth: 2))
-                    .frame(width: 43, height: 43)
-                    .position(x: width * 0.87, y: height * 0.17)
-                Circle()
-                    .fill(WingmanColor.amber.opacity(0.8))
-                    .frame(width: 5, height: 5)
-                    .position(x: width * 0.87, y: height * 0.17)
-                HStack(spacing: 5) {
-                    StatusLight(active: album != nil)
-                    Text("33⅓")
-                        .font(.system(size: 10, weight: .medium, design: .monospaced))
-                        .foregroundColor(WingmanColor.paper)
-                }
-                .padding(7)
-                .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 4))
-                .position(x: width * 0.88, y: height * 0.89)
+                .padding(radius * 0.02)
+                .id(album.id)
+                .transition(reduceMotion ? .opacity : .scale(scale: 1.055).combined(with: .opacity))
             }
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.48), value: state.albumID)
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: state.phase)
-            .shadow(color: .black.opacity(0.5), radius: 18, y: 10)
+            Circle().fill(metal).frame(width: radius * 0.065)
+                .shadow(color: .black, radius: 3, y: 4)
+            Arm(radius: radius, angle: armAngle, raised: state.phase != .playing)
+                .offset(x: radius * 0.97, y: -radius * 0.82)
+        }
+        .frame(width: radius * 2, height: radius * 2)
+        .animation(.easeOut(duration: reduceMotion ? 0.1 : 0.34), value: album?.id)
+    }
+}
+
+private let metal = AngularGradient(colors: [.gray, .white, .gray, .black, .white, .gray, .white, .black, .gray], center: .center)
+
+private enum SurfaceTexture {
+    static let mat = rings(vinyl: false)
+    static let grooves = rings(vinyl: true)
+    static let glints = AngularGradient(gradient: Gradient(stops: [
+        .init(color: .clear, location: 0),
+        .init(color: .clear, location: 0.063),
+        .init(color: .white.opacity(0.53), location: 0.10),
+        .init(color: .clear, location: 0.137),
+        .init(color: .white.opacity(0.25), location: 0.19),
+        .init(color: .clear, location: 0.24),
+        .init(color: .clear, location: 0.54),
+        .init(color: .white.opacity(0.42), location: 0.59),
+        .init(color: .clear, location: 0.625),
+        .init(color: .white.opacity(0.52), location: 0.68),
+        .init(color: .clear, location: 0.735),
+        .init(color: .clear, location: 1)
+    ]), center: .center)
+
+    private static func rings(vinyl: Bool) -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let rect = CGRect(x: 0, y: 0, width: 1600, height: 1600)
+        return UIGraphicsImageRenderer(size: rect.size, format: format).image { renderer in
+            let context = renderer.cgContext
+            if !vinyl {
+                context.setFillColor(UIColor(white: 0.145, alpha: 1).cgColor)
+                context.fillEllipse(in: rect)
+            }
+            for i in stride(from: 0, to: 800, by: 2) {
+                let ring = rect.insetBy(dx: CGFloat(i), dy: CGFloat(i))
+                let band = vinyl ? i % 148 < 5 : [174, 372, 550].contains(i)
+                let alpha = band ? 0.76 : (vinyl ? CGFloat.random(in: 0.05...0.32) : 0.035)
+                context.setStrokeColor(UIColor(white: i % 8 == 0 && !band ? 0.4 : 0, alpha: alpha).cgColor)
+                context.setLineWidth(band ? 3 : 1)
+                context.strokeEllipse(in: ring)
+            }
         }
     }
 }
 
-private struct Tonearm: Shape {
-    var engagement: CGFloat
-    var animatableData: CGFloat {
-        get { engagement }
-        set { engagement = newValue }
-    }
-
-    func path(in rect: CGRect) -> Path {
-        let w = rect.width
-        let h = rect.height
-        let pivot = CGPoint(x: 0.87 * w, y: 0.17 * h)
-        let elbow = CGPoint(x: (0.87 - 0.17 * engagement) * w, y: (0.60 - 0.035 * engagement) * h)
-        let tip = CGPoint(x: (0.84 - 0.25 * engagement) * w, y: (0.70 - 0.065 * engagement) * h)
-        var path = Path()
-        path.move(to: pivot)
-        path.addLine(to: elbow)
-        path.addLine(to: tip)
-        return path
-    }
-}
-
-private struct RecordDisc: View {
+private struct SpinningLabel: View {
     let album: Album
     let catalog: AlbumCatalog
     let playing: Bool
-    let reduceMotion: Bool
-    @State private var restingAngle: Double = 0
-    @State private var started: Date?
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.scenePhase) private var scene
+    @State private var accumulated = 0.0
+    @State private var started: TimeInterval?
 
-    var body: some View {
-        let artwork = catalog.resource(named: album.artwork).flatMap { UIImage(contentsOfFile: $0.path) }
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !playing || reduceMotion)) { timeline in
-            ZStack {
-                Circle().fill(Color(white: 0.045))
-                Canvas { context, size in
-                    let center = CGPoint(x: size.width / 2, y: size.height / 2)
-                    for index in 0..<57 {
-                        let radius = size.width * (0.18 + Double(index) * 0.0055)
-                        let ring = Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius,
-                                                         width: radius * 2, height: radius * 2))
-                        context.stroke(ring, with: .color(.white.opacity(index % 6 == 0 ? 0.13 : 0.055)), lineWidth: 0.55)
-                    }
-                }
-                Circle()
-                    .fill(AngularGradient(colors: [.clear, .white.opacity(0.12), .clear, .clear, .white.opacity(0.07), .clear],
-                                          center: .center))
-                GeometryReader { geometry in
-                    Group {
-                        if let image = artwork {
-                            Image(uiImage: image)
-                                .resizable()
-                                .scaledToFill()
-                        } else {
-                            Circle().fill(WingmanColor.amber)
-                        }
-                    }
-                    .frame(width: geometry.size.width * 0.32, height: geometry.size.width * 0.32)
-                    .clipShape(Circle())
-                    .overlay(Circle().strokeBorder(.white.opacity(0.27), lineWidth: 1))
-                    .position(x: geometry.size.width / 2, y: geometry.size.height / 2)
-                }
-            }
-            .rotationEffect(.degrees(reduceMotion ? 0 : angle(at: timeline.date)))
-        }
-        .onAppear { if playing { started = Date() } }
-        .onChange(of: playing) { active in
-            if active {
-                started = Date()
-            } else {
-                restingAngle = angle(at: Date()).truncatingRemainder(dividingBy: 360)
-                started = nil
-            }
-        }
-        .accessibilityHidden(true)
+    private func turns() -> Double {
+        let now = ProcessInfo.processInfo.systemUptime
+        return accumulated + (now - (started ?? now)) / 1.8
     }
 
-    private func angle(at date: Date) -> Double {
-        restingAngle + (started.map { date.timeIntervalSince($0) * 200 } ?? 0)
+    private func update(_ running: Bool) {
+        accumulated = turns()
+        started = running ? ProcessInfo.processInfo.systemUptime : nil
+    }
+
+    var body: some View {
+        let label = GalleryCover(album: album, catalog: catalog).clipShape(Circle())
+        TimelineView(.animation(paused: started == nil || reduced || scene != .active)) { _ in
+            label.rotationEffect(.degrees(reduced ? 0 : 360 * turns()))
+        }
+        .onAppear { update(playing) }
+        .onChange(of: playing) { running in
+            update(running)
+            if !running && !reduced {
+                withAnimation(.easeOut(duration: 0.16)) { accumulated += 0.16 / 3.6 }
+            }
+        }
+    }
+}
+
+private struct Arm: View {
+    let radius: CGFloat
+    let angle: Double
+    let raised: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    private let steel = LinearGradient(colors: [.black, .gray, .white, Color(white: 0.67), Color(white: 0.22), .black],
+                                       startPoint: .leading, endPoint: .trailing)
+
+    var body: some View {
+        ZStack {
+            Circle().fill(LinearGradient(colors: [.gray, Color(white: 0.14), .black], startPoint: .topLeading, endPoint: .bottomTrailing))
+                .overlay(Circle().strokeBorder(.white.opacity(0.25)))
+                .shadow(color: .black, radius: 6, y: 7)
+            ForEach(0..<4) { index in
+                Circle().fill(metal).frame(width: radius * 0.035)
+                    .offset(y: radius * 0.145).rotationEffect(.degrees(45 + Double(index) * 90))
+            }
+            ZStack {
+                Rectangle().fill(steel).frame(width: radius * 0.058, height: radius * 1.47)
+                    .offset(y: radius * 0.485)
+                RoundedRectangle(cornerRadius: 3).fill(steel)
+                    .frame(width: radius * 0.12, height: radius * 0.13).offset(y: -radius * 0.21)
+                Rectangle().fill(steel).frame(width: radius * 0.025, height: radius * 0.09)
+                    .offset(y: radius * 1.365)
+                RoundedRectangle(cornerRadius: 3).fill(Color(white: 0.13))
+                    .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(.white.opacity(0.28)))
+                    .frame(width: radius * 0.096, height: radius * 0.255)
+                    .overlay(HStack(spacing: radius * 0.025) {
+                        ForEach(0..<2) { _ in Circle().fill(metal).frame(width: radius * 0.026) }
+                    }.offset(y: radius * 0.055))
+                    .offset(y: radius * 1.23)
+            }
+            .shadow(color: .black, radius: raised ? 6 : 2, x: raised ? 7 : 2, y: raised ? 10 : 3)
+            .rotationEffect(.radians(angle))
+            .animation(reduced ? nil : .easeInOut(duration: 0.46), value: angle)
+            .animation(reduced ? nil : .easeOut(duration: 0.18), value: raised)
+            Circle().fill(.black).frame(width: radius * 0.235)
+            Circle().fill(metal).frame(width: radius * 0.19)
+        }.frame(width: radius * 0.37, height: radius * 0.37)
     }
 }
