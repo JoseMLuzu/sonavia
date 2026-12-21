@@ -1,0 +1,356 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		D123456789ABCDEF00000003 /* RecordShelf.swift in Sources */ = {isa = PBXBuildFile; fileRef = D123456789ABCDEF00000004 /* RecordShelf.swift */; };
+		D123456789ABCDEF00000001 /* ShelfStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D123456789ABCDEF00000002 /* ShelfStore.swift */; };
+		06AF5D2672B716A512CB32A9 /* LocalAudioPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87A3431AD91F02AE0BC2DEE3 /* LocalAudioPlayer.swift */; };
+		07845D280EB15A601CD14CD1 /* TurntableHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4947A66452B30A5DAE74B2EB /* TurntableHost.swift */; };
+		0D40F513C0DD49780F5D261D /* Catalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFFC5FD51EACC8D01E630FE2 /* Catalog.swift */; };
+		46B466DE227952A341DD00FE /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 17B66BFAA2DD93435D1D6047 /* Assets.xcassets */; };
+		4A77ACC8D2616B4453EC50F7 /* Design.swift in Sources */ = {isa = PBXBuildFile; fileRef = FECE6692E9695F19F5BEBF73 /* Design.swift */; };
+		5BF45AD464237BEAFD9F2455 /* TurntableView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 432EE8E61A0FCFC9A98370FC /* TurntableView.swift */; };
+		648B4244B8473E3F6A367B11 /* Album.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4E1AEE2EC383787F8095B60 /* Album.swift */; };
+		A203F9F9708A8DD4DA9A2E8E /* Demo in Resources */ = {isa = PBXBuildFile; fileRef = 11326559ABB725C27E7CA35D /* Demo */; };
+		A353DCD8DE22671422DF3E75 /* WingmanApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E603A0BF8B4361947F4E48E /* WingmanApp.swift */; };
+		AEBF791132AB07E2D7361388 /* FramedConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CD95EE753DECCE2F3ABFD73 /* FramedConnection.swift */; };
+		DBD119836EE23CAB9F3B77DE /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADB42B2C26B68378EDA7A76 /* LibraryView.swift */; };
+		DD4CBC5587E15F6236C76ADC /* Playback.swift in Sources */ = {isa = PBXBuildFile; fileRef = D63CF423420B66590D9F9733 /* Playback.swift */; };
+		E088DDB0E3FCBD82C393DFAC /* SessionSecurity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 427641990E52831BE82C2B9B /* SessionSecurity.swift */; };
+		F6A374CDD0247F4358A5CFCD /* LibraryController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5572927BC558DB11C444FF3 /* LibraryController.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		D123456789ABCDEF00000004 /* RecordShelf.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordShelf.swift; sourceTree = "<group>"; };
+		D123456789ABCDEF00000002 /* ShelfStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShelfStore.swift; sourceTree = "<group>"; };
+		11326559ABB725C27E7CA35D /* Demo */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Demo; sourceTree = "<group>"; };
+		17B66BFAA2DD93435D1D6047 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		1847A658D9638B0C6952D172 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		38A007151ABE87CC01A5B6E9 /* Wingman.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Wingman.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		3E603A0BF8B4361947F4E48E /* WingmanApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WingmanApp.swift; sourceTree = "<group>"; };
+		427641990E52831BE82C2B9B /* SessionSecurity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionSecurity.swift; sourceTree = "<group>"; };
+		432EE8E61A0FCFC9A98370FC /* TurntableView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TurntableView.swift; sourceTree = "<group>"; };
+		4947A66452B30A5DAE74B2EB /* TurntableHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TurntableHost.swift; sourceTree = "<group>"; };
+		87A3431AD91F02AE0BC2DEE3 /* LocalAudioPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalAudioPlayer.swift; sourceTree = "<group>"; };
+		8CD95EE753DECCE2F3ABFD73 /* FramedConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FramedConnection.swift; sourceTree = "<group>"; };
+		A5572927BC558DB11C444FF3 /* LibraryController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryController.swift; sourceTree = "<group>"; };
+		C4E1AEE2EC383787F8095B60 /* Album.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Album.swift; sourceTree = "<group>"; };
+		CADB42B2C26B68378EDA7A76 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
+		D63CF423420B66590D9F9733 /* Playback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Playback.swift; sourceTree = "<group>"; };
+		DFFC5FD51EACC8D01E630FE2 /* Catalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Catalog.swift; sourceTree = "<group>"; };
+		FECE6692E9695F19F5BEBF73 /* Design.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Design.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		7561BFB015D8F536760CB671 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		305A34396AE4DF88DC93C878 /* Connection */ = {
+			isa = PBXGroup;
+			children = (
+				8CD95EE753DECCE2F3ABFD73 /* FramedConnection.swift */,
+				A5572927BC558DB11C444FF3 /* LibraryController.swift */,
+				427641990E52831BE82C2B9B /* SessionSecurity.swift */,
+				4947A66452B30A5DAE74B2EB /* TurntableHost.swift */,
+			);
+			path = Connection;
+			sourceTree = "<group>";
+		};
+		6E2978B977A26D73A26A282B /* Music */ = {
+			isa = PBXGroup;
+			children = (
+				DFFC5FD51EACC8D01E630FE2 /* Catalog.swift */,
+				87A3431AD91F02AE0BC2DEE3 /* LocalAudioPlayer.swift */,
+			);
+			path = Music;
+			sourceTree = "<group>";
+		};
+		83B22C0761A6D49C449091DD /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				17B66BFAA2DD93435D1D6047 /* Assets.xcassets */,
+				11326559ABB725C27E7CA35D /* Demo */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		8435218F77B99999FBC33560 /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				A06FF273A049FFFAC9121DC5 /* Library */,
+				B65F7FA3D717F6191CA44FE0 /* Shared */,
+				941578FE81CD003521EB0E0F /* Turntable */,
+			);
+			path = Features;
+			sourceTree = "<group>";
+		};
+		941578FE81CD003521EB0E0F /* Turntable */ = {
+			isa = PBXGroup;
+			children = (
+				432EE8E61A0FCFC9A98370FC /* TurntableView.swift */,
+			);
+			path = Turntable;
+			sourceTree = "<group>";
+		};
+		A06FF273A049FFFAC9121DC5 /* Library */ = {
+			isa = PBXGroup;
+			children = (
+				CADB42B2C26B68378EDA7A76 /* LibraryView.swift */,
+				D123456789ABCDEF00000002 /* ShelfStore.swift */,
+				D123456789ABCDEF00000004 /* RecordShelf.swift */,
+			);
+			path = Library;
+			sourceTree = "<group>";
+		};
+		B28B7AF69320201D1CF206EB = {
+			isa = PBXGroup;
+			children = (
+				C3BA172A74D95C9EB6AB5E32 /* Wingman */,
+				FBDC4F23F93125BBEEAE800C /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		B65F7FA3D717F6191CA44FE0 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				FECE6692E9695F19F5BEBF73 /* Design.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		C3BA172A74D95C9EB6AB5E32 /* Wingman */ = {
+			isa = PBXGroup;
+			children = (
+				FC36FFC60FD520D06A8758A7 /* App */,
+				305A34396AE4DF88DC93C878 /* Connection */,
+				8435218F77B99999FBC33560 /* Features */,
+				F66B2C5FA992B2279EA93AB6 /* Models */,
+				6E2978B977A26D73A26A282B /* Music */,
+				83B22C0761A6D49C449091DD /* Resources */,
+			);
+			path = Wingman;
+			sourceTree = "<group>";
+		};
+		F66B2C5FA992B2279EA93AB6 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				C4E1AEE2EC383787F8095B60 /* Album.swift */,
+				D63CF423420B66590D9F9733 /* Playback.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		FBDC4F23F93125BBEEAE800C /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				38A007151ABE87CC01A5B6E9 /* Wingman.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		FC36FFC60FD520D06A8758A7 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				1847A658D9638B0C6952D172 /* Info.plist */,
+				3E603A0BF8B4361947F4E48E /* WingmanApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		0E8A3AD980EC179856012B7E /* Wingman */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C57128001CE614BF8549D6BB /* Build configuration list for PBXNativeTarget "Wingman" */;
+			buildPhases = (
+				BCE16DD0260827ECF338C787 /* Sources */,
+				7561BFB015D8F536760CB671 /* Frameworks */,
+				0189424A5A60FED329FA868E /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Wingman;
+			productName = Wingman;
+			productReference = 38A007151ABE87CC01A5B6E9 /* Wingman.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		98F54143AB4E86B28C3AFEE0 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 1420;
+				LastUpgradeCheck = 1420;
+				TargetAttributes = {
+					0E8A3AD980EC179856012B7E = {
+						CreatedOnToolsVersion = 14.2;
+					};
+				};
+			};
+			buildConfigurationList = 862894B703A6DEDF96A9DD6C /* Build configuration list for PBXProject "Wingman" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = B28B7AF69320201D1CF206EB;
+			productRefGroup = FBDC4F23F93125BBEEAE800C /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				0E8A3AD980EC179856012B7E /* Wingman */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		0189424A5A60FED329FA868E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				46B466DE227952A341DD00FE /* Assets.xcassets in Resources */,
+				A203F9F9708A8DD4DA9A2E8E /* Demo in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		BCE16DD0260827ECF338C787 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A353DCD8DE22671422DF3E75 /* WingmanApp.swift in Sources */,
+				AEBF791132AB07E2D7361388 /* FramedConnection.swift in Sources */,
+				F6A374CDD0247F4358A5CFCD /* LibraryController.swift in Sources */,
+				E088DDB0E3FCBD82C393DFAC /* SessionSecurity.swift in Sources */,
+				07845D280EB15A601CD14CD1 /* TurntableHost.swift in Sources */,
+				DBD119836EE23CAB9F3B77DE /* LibraryView.swift in Sources */,
+				D123456789ABCDEF00000001 /* ShelfStore.swift in Sources */,
+				D123456789ABCDEF00000003 /* RecordShelf.swift in Sources */,
+				4A77ACC8D2616B4453EC50F7 /* Design.swift in Sources */,
+				5BF45AD464237BEAFD9F2455 /* TurntableView.swift in Sources */,
+				648B4244B8473E3F6A367B11 /* Album.swift in Sources */,
+				DD4CBC5587E15F6236C76ADC /* Playback.swift in Sources */,
+				0D40F513C0DD49780F5D261D /* Catalog.swift in Sources */,
+				06AF5D2672B716A512CB32A9 /* LocalAudioPlayer.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		639A7CA24D39909E713B47F7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 62TPVT35FP;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Wingman/App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.wingman.prototype;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		7082CC0B6FC1282FCEABD07A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 62TPVT35FP;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Wingman/App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.wingman.prototype;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		89E1FD6268CC0F221A2BE178 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		E6DE6C99132752C914FEF632 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				SDKROOT = iphoneos;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		862894B703A6DEDF96A9DD6C /* Build configuration list for PBXProject "Wingman" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				89E1FD6268CC0F221A2BE178 /* Debug */,
+				E6DE6C99132752C914FEF632 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C57128001CE614BF8549D6BB /* Build configuration list for PBXNativeTarget "Wingman" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7082CC0B6FC1282FCEABD07A /* Debug */,
+				639A7CA24D39909E713B47F7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 98F54143AB4E86B28C3AFEE0 /* Project object */;
+}
