@@ -1,0 +1,224 @@
+[
+  {
+    "id": "afterglow",
+    "title": "Afterglow",
+    "artist": "Lumen Index",
+    "year": "2026",
+    "genre": "Warm analog ambient",
+    "artwork": "afterglow.png",
+    "tracks": [
+      {
+        "id": "afterglow-1",
+        "title": "Amber Hours",
+        "audioFile": "afterglow-1.wav",
+        "duration": 16
+      },
+      {
+        "id": "afterglow-2",
+        "title": "Night Signal",
+        "audioFile": "afterglow-2.wav",
+        "duration": 18
+      }
+    ],
+    "addedOn": "2026-12-01"
+  },
+  {
+    "id": "tidal",
+    "title": "Tidal Memory",
+    "artist": "Soft Current",
+    "year": "2026",
+    "genre": "Downtempo coastal electronics",
+    "artwork": "tidal.png",
+    "tracks": [
+      {
+        "id": "tidal-1",
+        "title": "Low Water",
+        "audioFile": "tidal-1.wav",
+        "duration": 16
+      },
+      {
+        "id": "tidal-2",
+        "title": "Blue Meridian",
+        "audioFile": "tidal-2.wav",
+        "duration": 18
+      }
+    ],
+    "addedOn": "2026-12-02"
+  },
+  {
+    "id": "orbit",
+    "title": "Orbit Lines",
+    "artist": "Field Assembly",
+    "year": "2026",
+    "genre": "Minimal rhythmic synth",
+    "artwork": "orbit.png",
+    "tracks": [
+      {
+        "id": "orbit-1",
+        "title": "First Rotation",
+        "audioFile": "orbit-1.wav",
+        "duration": 16
+      },
+      {
+        "id": "orbit-2",
+        "title": "Parallel Motion",
+        "audioFile": "orbit-2.wav",
+        "duration": 18
+      }
+    ],
+    "addedOn": "2026-12-03"
+  },
+  {
+    "id": "silk-fold",
+    "title": "Silk Fold",
+    "artist": "Aster Room",
+    "year": "2026",
+    "genre": "Electronic demo",
+    "artwork": "silk-fold.png",
+    "tracks": [
+      {
+        "id": "silk-fold-1",
+        "title": "Pale Thread",
+        "audioFile": "silk-fold.wav",
+        "duration": 16
+      }
+    ],
+    "addedOn": "2026-12-04"
+  },
+  {
+    "id": "blue-hour",
+    "title": "Blue Hour",
+    "artist": "North Window",
+    "year": "2026",
+    "genre": "Electronic demo",
+    "artwork": "blue-hour.png",
+    "tracks": [
+      {
+        "id": "blue-hour-1",
+        "title": "Ultramarine",
+        "audioFile": "blue-hour.wav",
+        "duration": 16
+      }
+    ],
+    "addedOn": "2026-12-05"
+  },
+  {
+    "id": "night-bloom",
+    "title": "Night Bloom",
+    "artist": "Iris Vale",
+    "year": "2026",
+    "genre": "Electronic demo",
+    "artwork": "night-bloom.png",
+    "tracks": [
+      {
+        "id": "night-bloom-1",
+        "title": "Petal Study",
+        "audioFile": "night-bloom.wav",
+        "duration": 16
+      }
+    ],
+    "addedOn": "2026-12-06"
+  },
+  {
+    "id": "sun-passage",
+    "title": "Sun Passage",
+    "artist": "Casa Alta",
+    "year": "2026",
+    "genre": "Electronic demo",
+    "artwork": "sun-passage.png",
+    "tracks": [
+      {
+        "id": "sun-passage-1",
+        "title": "Colonnade",
+        "audioFile": "sun-passage.wav",
+        "duration": 16
+      }
+    ],
+    "addedOn": "2026-12-07"
+  },
+  {
+    "id": "still-water",
+    "title": "Still Water",
+    "artist": "Mae Reed",
+    "year": "2026",
+    "genre": "Electronic demo",
+    "artwork": "still-water.png",
+    "tracks": [
+      {
+        "id": "still-water-1",
+        "title": "Inlet",
+        "audioFile": "still-water.wav",
+        "duration": 16
+      }
+    ],
+    "addedOn": "2026-12-08"
+  },
+  {
+    "id": "copper-steps",
+    "title": "Copper Steps",
+    "artist": "Arco",
+    "year": "2026",
+    "genre": "Electronic demo",
+    "artwork": "copper-steps.png",
+    "tracks": [
+      {
+        "id": "copper-steps-1",
+        "title": "West Stair",
+        "audioFile": "copper-steps.wav",
+        "duration": 16
+      }
+    ],
+    "addedOn": "2026-12-09"
+  },
+  {
+    "id": "soft-signal",
+    "title": "Soft Signal",
+    "artist": "Echo Plain",
+    "year": "2026",
+    "genre": "Electronic demo",
+    "artwork": "soft-signal.png",
+    "tracks": [
+      {
+        "id": "soft-signal-1",
+        "title": "Standing Wave",
+        "audioFile": "soft-signal.wav",
+        "duration": 16
+      }
+    ],
+    "addedOn": "2026-12-10"
+  },
+  {
+    "id": "eclipse",
+    "title": "Eclipse",
+    "artist": "Vesper",
+    "year": "2026",
+    "genre": "Electronic demo",
+    "artwork": "eclipse.png",
+    "tracks": [
+      {
+        "id": "eclipse-1",
+        "title": "Umbra",
+        "audioFile": "eclipse.wav",
+        "duration": 16
+      }
+    ],
+    "addedOn": "2026-12-11"
+  },
+  {
+    "id": "dune-study",
+    "title": "Dune Study",
+    "artist": "Low Latitude",
+    "year": "2026",
+    "genre": "Electronic demo",
+    "artwork": "dune-study.png",
+    "tracks": [
+      {
+        "id": "dune-study-1",
+        "title": "Leeward",
+        "audioFile": "dune-study.wav",
+        "duration": 16
+      }
+    ],
+    "addedOn": "2026-12-12"
+  }
+]
