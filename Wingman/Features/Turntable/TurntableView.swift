@@ -4,6 +4,8 @@ import UIKit
 struct TurntableView: View {
     let catalog: AlbumCatalog
     @ObservedObject var host: TurntableHost
+    @State private var libraryPresented = false
+    @State private var query = ""
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -55,6 +57,53 @@ struct TurntableView: View {
             }.ignoresSafeArea().animation(.easeInOut(duration: reduceMotion ? 0.1 : 0.35), value: art)
         }
         .statusBarHidden()
+        .sheet(isPresented: $libraryPresented) {
+            NavigationView {
+                List {
+                    ForEach(catalog.albums.filter { album in
+                        query.isEmpty || ([album.title, album.artist] + album.tracks.map(\.title))
+                            .contains { $0.localizedCaseInsensitiveContains(query) }
+                    }) { album in
+                        DisclosureGroup {
+                            ForEach(album.tracks) { track in
+                                Button {
+                                    host.handle(.playTrack(album: album.id, track: track.id))
+                                    libraryPresented = false
+                                } label: {
+                                    HStack {
+                                        Text(track.title)
+                                        Spacer()
+                                        Text(timeLabel(track.duration)).foregroundStyle(.secondary)
+                                    }.frame(minHeight: 44)
+                                }
+                            }
+                        } label: {
+                            HStack(spacing: 12) {
+                                GalleryCover(album: album, catalog: catalog).frame(width: 56)
+                                VStack(alignment: .leading) {
+                                    Text(album.title)
+                                    Text(album.artist).font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Button {
+                                    host.handle(.playAlbum(album.id))
+                                    libraryPresented = false
+                                } label: {
+                                    Image(systemName: "play.fill").frame(width: 44, height: 44)
+                                }.buttonStyle(.borderless).accessibilityLabel("Play " + album.title)
+                            }
+                        }
+                    }
+                }
+                .navigationTitle("Library")
+                .searchable(text: $query, prompt: "Albums, artists or songs")
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Done") { libraryPresented = false }
+                    }
+                }
+            }.navigationViewStyle(.stack).preferredColorScheme(.dark)
+        }
         .alert("Pair this iPhone?", isPresented: Binding(
             get: { host.pairing != nil }, set: { _ in }
         ), presenting: host.pairing) { request in
@@ -71,6 +120,9 @@ struct TurntableView: View {
                 Text("Wingman").font(.title2.weight(.light)).tracking(1)
                     .padding(.leading, 44)
                 Spacer()
+                Button { libraryPresented = true } label: {
+                    Image(systemName: "square.grid.2x2").frame(width: 44, height: 44)
+                }.buttonStyle(.plain).accessibilityLabel("Open library")
                 Menu {
                     Button("Retry network") { host.start() }
                     if host.rememberedController {
@@ -134,7 +186,11 @@ struct TurntableView: View {
                         .frame(width: 30, alignment: .leading).clipped()
                 }.padding(.bottom, 16).accessibilityHidden(true)
                 Text("Choose a record").font(.title2)
-                Text("From your iPhone").foregroundStyle(.secondary)
+                Button { libraryPresented = true } label: {
+                    Label("Open library", systemImage: "square.grid.2x2")
+                        .frame(minHeight: 44)
+                }.buttonStyle(.bordered)
+                Text("Or control from your iPhone").font(.caption).foregroundStyle(.secondary)
             }.multilineTextAlignment(.center)
         }
     }
