@@ -36,6 +36,8 @@ private struct AlbumPositions: PreferenceKey {
 }
 
 struct GalleryRow: View {
+    @EnvironmentObject private var formats: FormatSelectionStore
+    @Environment(\.dynamicTypeSize) private var textSize
     let section: GallerySection
     let albums: [Album]
     let catalog: AlbumCatalog
@@ -49,7 +51,7 @@ struct GalleryRow: View {
     @State private var leadingID: String?
 
     var body: some View {
-        let side = max(44, floor((width - 62) / 3))
+        let side = max(44, floor((width - (textSize.isAccessibilitySize ? 51 : 62)) / (textSize.isAccessibilitySize ? 2 : 3)))
         VStack(spacing: 4) {
             Button(action: expand) {
                 HStack {
@@ -70,8 +72,13 @@ struct GalleryRow: View {
                             ForEach(albums) { album in
                                 let key = "home-" + section.rawValue + album.id
                                 Button { open(album, key) } label: {
-                                    GalleryCover(album: album, catalog: catalog).frame(width: side, height: side)
-                                        .matchedGeometryEffect(id: liftedKey == key ? key + "-hidden" : key, in: namespace)
+                                    if formats.active == .vinyl {
+                                        GalleryCover(album: album, catalog: catalog).frame(width: side, height: side)
+                                            .matchedGeometryEffect(id: liftedKey == key ? key + "-hidden" : key, in: namespace)
+                                    } else {
+                                        MediaAlbumTile(album: album, catalog: catalog, format: formats.active, showShelf: true)
+                                            .frame(width: side)
+                                    }
                                 }
                                 .accessibilityLabel(album.title + ", " + album.artist)
                                 .contextMenu { pinButton(album, shelf: shelf) }
@@ -96,8 +103,10 @@ struct GalleryRow: View {
                     }
                 }
             }
-            LinearGradient(colors: [Color(white: 0.36), Color(white: 0.12), .black], startPoint: .top, endPoint: .bottom)
+            if formats.active == .vinyl {
+                LinearGradient(colors: [Color(white: 0.36), Color(white: 0.12), .black], startPoint: .top, endPoint: .bottom)
                 .frame(height: 3).padding(.horizontal, -5).shadow(color: .black, radius: 3, y: 3)
+            }
         }
         .padding(.horizontal, 20)
     }
@@ -111,6 +120,8 @@ func pinButton(_ album: Album, shelf: ShelfStore) -> some View {
 }
 
 struct AlbumBrowser: View {
+    @EnvironmentObject private var formats: FormatSelectionStore
+    @Environment(\.dynamicTypeSize) private var textSize
     let section: GallerySection
     let catalog: AlbumCatalog
     @ObservedObject var shelf: ShelfStore
@@ -150,7 +161,8 @@ struct AlbumBrowser: View {
             VStack(spacing: 8) {
                 HStack(spacing: 0) {
                     iconButton("chevron.left", "Back to Library", back)
-                    Text(section.rawValue).font(.title3).accessibilityAddTraits(.isHeader)
+                    Text(section == .all && formats.active != .vinyl ? "Collection" : section.rawValue).font(.headline).lineLimit(1).minimumScaleFactor(0.72).accessibilityAddTraits(.isHeader)
+                    if liftedKey == nil { FormatSelector(catalog: catalog) }
                     Spacer()
                     if section == .display { iconButton("slider.horizontal.3", "Arrange On Display", edit) }
                     if section == .all {
@@ -163,7 +175,7 @@ struct AlbumBrowser: View {
                         .accessibilityLabel("Sort albums")
                     }
                     Menu {
-                        ForEach([2,3,5], id: \.self) { n in
+                        ForEach(formats.active == .vinyl ? [2,3,5] : [2,3,4], id: \.self) { n in
                             Button("\(n) columns") { changeLayout(n, reader: reader) }
                         }
                         Button("List") { changeLayout(nil, reader: reader) }
@@ -180,7 +192,7 @@ struct AlbumBrowser: View {
                 HStack(alignment: .top, spacing: 4) {
                     ScrollView {
                         if records.isEmpty { Text("No records").foregroundStyle(.secondary).padding() }
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 5), count: list ? 1 : columns), spacing: list ? 8 : 5) {
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 5), count: list ? 1 : textSize.isAccessibilitySize ? 2 : min(columns, formats.active == .vinyl ? 5 : 4)), spacing: list ? 8 : 5) {
                             ForEach(records) { album in
                                 let key = "browser-" + album.id
                                 Button {
@@ -190,11 +202,15 @@ struct AlbumBrowser: View {
                                 } label: {
                                     if list {
                                         HStack {
-                                            GalleryCover(album: album, catalog: catalog).frame(width: 52).matchedGeometryEffect(id: liftedKey == key ? key + "-hidden" : key, in: namespace)
+                                            MediaObject(album: album, catalog: catalog, format: formats.active).frame(width: 52)
                                             VStack(alignment: .leading) { Text(album.title); Text(album.artist).font(.caption).foregroundStyle(.secondary) }
                                             Spacer()
                                         }
-                                    } else { GalleryCover(album: album, catalog: catalog).matchedGeometryEffect(id: liftedKey == key ? key + "-hidden" : key, in: namespace) }
+                                    } else if formats.active == .vinyl {
+                                        GalleryCover(album: album, catalog: catalog).matchedGeometryEffect(id: liftedKey == key ? key + "-hidden" : key, in: namespace)
+                                    } else {
+                                        MediaAlbumTile(album: album, catalog: catalog, format: formats.active)
+                                    }
                                 }
                                 .accessibilityLabel(album.title + ", " + album.artist)
                                 .contextMenu { pinButton(album, shelf: shelf) }
@@ -246,6 +262,7 @@ struct AlbumBrowser: View {
             }
             .padding(.horizontal, 16).background(Color(white: 0.035))
             .onAppear { if startSearch { searchFocused = true } }
+            .onChange(of: startSearch) { if $0 { searchFocused = true } }
         }
     }
 

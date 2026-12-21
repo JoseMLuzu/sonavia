@@ -62,6 +62,7 @@ private enum PadLibrarySheet: String, Identifiable {
 }
 
 private struct PadLibraryView: View {
+    @EnvironmentObject private var formats: FormatSelectionStore
     let catalog: AlbumCatalog
     @ObservedObject var host: TurntableHost
     @ObservedObject var shelf: ShelfStore
@@ -204,15 +205,19 @@ private struct PadLibraryView: View {
             }
             Spacer(minLength: 8)
 
+            FormatSelector(catalog: catalog)
+            if formats.active != .vinyl {
+                iconButton("square.grid.2x2", "Collection") { section = .all; query = "" }
+            }
             Button(action: openTurntable) {
                 ViewThatFits(in: .horizontal) {
-                    Label("Turntable", systemImage: "record.circle")
+                    Label(formats.active.playerTitle, systemImage: "record.circle")
                         .font(.title3)
                     Image(systemName: "record.circle").font(.title2)
                 }
                 .frame(minWidth: 44, minHeight: 44)
             }
-            .accessibilityLabel("Turntable")
+            .accessibilityLabel(formats.active.playerTitle)
 
             Rectangle().fill(.white.opacity(0.18)).frame(width: 1, height: 24)
 
@@ -265,7 +270,8 @@ private struct PadLibraryView: View {
             let columns = CGFloat(count)
             let availableWidth = max(44, (width - 12 - (columns - 1) * 16) / columns)
             // On a standard landscape iPad, leave enough height for all three shelves.
-            let side = wide ? min(availableWidth, max(availableWidth * 0.88, (height - 3 * 40 - 2 * 20 - 22) / 3)) : availableWidth
+            let rowHeight = formats.active == .vinyl ? 40.0 : 70.0
+            let side = wide ? min(availableWidth, max(availableWidth * 0.88, (height - 3 * rowHeight - 2 * 20 - 22) / 3)) : availableWidth
             let gap = max(16, (width - 12 - side * columns) / (columns - 1))
 
             ScrollView {
@@ -273,6 +279,9 @@ private struct PadLibraryView: View {
                     row(.display, albums: shelf.display, side: side, gap: gap, wide: wide)
                     row(.played, albums: shelf.recent, side: side, gap: gap, wide: wide)
                     row(.added, albums: recentlyAdded, side: side, gap: gap, wide: wide)
+                    if formats.active != .vinyl {
+                        row(.all, albums: shelf.albums, side: side, gap: gap, wide: wide)
+                    }
                 }
                 .padding(.bottom, 10)
             }
@@ -287,7 +296,7 @@ private struct PadLibraryView: View {
                 query = ""
             } label: {
                 HStack {
-                    Text(section.rawValue).font(.body)
+                    Text(section == .all && formats.active != .vinyl ? (formats.active == .cassette ? "Your tapes" : "Your CDs") : section.rawValue).font(.body)
                     Spacer()
                     Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
                 }
@@ -301,13 +310,13 @@ private struct PadLibraryView: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 6)
-                    .frame(maxWidth: .infinity, minHeight: side, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: side / formats.active.objectRatio, alignment: .leading)
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: gap) {
                         ForEach(albums) { album in
                             cover(album, wide: wide)
-                                .frame(width: side, height: side)
+                                .frame(width: side)
                         }
                     }
                     .padding(.horizontal, 6)
@@ -324,7 +333,10 @@ private struct PadLibraryView: View {
 
     private func cover(_ album: Album, wide: Bool) -> some View {
         Button { select(album, wide: wide) } label: {
-            GalleryCover(album: album, catalog: catalog)
+            Group {
+                if formats.active == .vinyl { GalleryCover(album: album, catalog: catalog) }
+                else { MediaAlbumTile(album: album, catalog: catalog, format: formats.active) }
+            }
                 .overlay(alignment: .bottomTrailing) {
                     if host.playback.albumID == album.id &&
                         (host.playback.phase == .playing || host.playback.phase == .loading || host.playback.phase == .paused) {
@@ -350,6 +362,7 @@ private struct PadLibraryView: View {
 }
 
 private struct PadAlbumInspector: View {
+    @EnvironmentObject private var formats: FormatSelectionStore
     let album: Album
     let catalog: AlbumCatalog
     @ObservedObject var host: TurntableHost
@@ -360,7 +373,7 @@ private struct PadAlbumInspector: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            GalleryCover(album: album, catalog: catalog)
+            MediaObject(album: album, catalog: catalog, format: formats.active)
                 .shadow(color: .black.opacity(0.4), radius: 10, y: 6)
                 .accessibilityLabel(album.title + " album artwork")
 
@@ -433,6 +446,7 @@ private struct PadAlbumInspector: View {
 }
 
 private struct PadNowPlaying: View {
+    @EnvironmentObject private var formats: FormatSelectionStore
     let catalog: AlbumCatalog
     @ObservedObject var host: TurntableHost
     let compact: Bool
@@ -448,7 +462,7 @@ private struct PadNowPlaying: View {
                 Button(action: showAlbum) {
                     HStack(spacing: 12) {
                         if let album = album {
-                            GalleryCover(album: album, catalog: catalog)
+                            MediaObject(album: album, catalog: catalog, format: formats.active)
                                 .frame(width: 50, height: 50)
                         } else {
                             Rectangle().fill(.white.opacity(0.05))
