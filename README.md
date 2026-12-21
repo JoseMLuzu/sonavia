@@ -1,6 +1,6 @@
 # Sonavia
 
-Wingman is a universal SwiftUI vinyl player. Both devices can browse and play the bundled record collection independently. The iPad presents a full-screen animated turntable, and the iPhone can also control that turntable over the local network.
+Wingman is a universal SwiftUI music player with vinyl, cassette and CD presentations. Both devices can browse and play the bundled record collection independently. The iPad presents a full-screen animated turntable, and the iPhone can also control that turntable over the local network.
 
 The project targets iOS and iPadOS 16.2 using Swift 5 language mode and APIs available in Swift 5.7 and the 16.2 SDK. Xcode 14.2 runs on macOS Monterey 12.5 or later within its supported macOS versions. The app includes twelve original demo records, fifteen short synthesized WAV tracks, and original cover art. It requires no account, package dependency, internet service, or paid Apple Developer Program membership to run.
 
@@ -24,9 +24,17 @@ Use Xcode 14.2 with compatible devices running iOS/iPadOS 16.2. For newer physic
 
 Apple references: [Xcode version requirements](https://developer.apple.com/xcode/system-requirements/) and [Personal Team provisioning](https://developer.apple.com/help/account/basics/about-your-developer-account/).
 
+## Choose your format
+
+Choose **Vinyl**, **Cassette**, or **CD** on first launch. The format selector in Library and Collection reopens the picker. Each device remembers its choice, and all three presentations use the same catalog, pinned records, listening history and playback queue. Changing format during a song preserves the current audio position.
+
+On iPhone, tap **Player** to open the immersive player and use the music-note button to switch to the standard player. On iPad, tap **Turntable**, **Tape deck**, or **CD player** to open the active mechanism. Cassette hubs and CD artwork move with actual playback, and the deck buttons control the audio. Eject stops playback and clears the current virtual media. The CD lid can be opened and closed while listening. Cassette sides are virtual groups of tracks.
+
+When the iPhone controls an approved iPad, the device indicator shows the receiver's confirmed format. Format requests use the existing encrypted connection. Older builds can still receive playback commands, with format synchronization and remote eject available when both devices have updated.
+
 ## Your personal shelf
 
-On the iPhone, browse **On Display**, **Recently Played**, and **Recently Added**. Long-press a cover to pin or remove it. Tap **On Display → Arrange On Display** to reorder pinned records. The phone remembers pins, order, and the last opened album. Recently Played starts empty and updates when the iPad reports playback. Use the grid button for **All Albums**, change density with a pinch or the layout menu, and search by title, artist, or song. Tap a song to play it directly. Install the same build on both devices for track selection and the expanded catalog.
+On the iPhone, browse **On Display**, **Recently Played**, and **Recently Added**. Long-press a cover to pin or remove it. Tap **On Display → Arrange On Display** to reorder pinned records. The phone remembers pins, order, and the last opened album. Recently Played starts empty and updates from the current playback device. Use the grid button for **All Albums**, change density with a pinch or the layout menu, and search by title, artist, or song. Tap a song to play it directly. Install the same build on both devices for track selection and the expanded catalog.
 
 Tap a sleeve to see its larger cover and track list. **Play on Turntable** sends the selection through the existing connection. A short vinyl cue plays after the command is sent, while the loading, playing and paused indicators use the iPad's returned playback state. Reduce Motion suppresses the visual cue.
 
@@ -64,7 +72,7 @@ The demo tracks are 16–18 seconds long. Choose a new record before testing a l
 - `Models` – album, track and playback data
 - `Resources/Demo` – local JSON catalog, WAV files and PNG covers
 
-The iPad owns playback. Network framework advertises and discovers `_wingman._tcp`; the devices use CryptoKit P-256 key agreement, HKDF and authenticated AES-GCM messages with per-session keys and sequence numbers. An installation's private key lives in Keychain. First-use pairing checks a shared code with human approval and remembers the public identity keys. The iPad accepts playback commands only after approval, and allows one active controller at a time. Heartbeats detect lost connections without changing the playback state.
+In remote mode, the iPad owns playback. Network framework advertises and discovers `_wingman._tcp`; the devices use CryptoKit P-256 key agreement, HKDF and authenticated AES-GCM messages with per-session keys and sequence numbers. An installation's private key lives in Keychain. First-use pairing checks a shared code with human approval and remembers the public identity keys. The iPad accepts playback commands only after approval, and allows one active controller at a time. Heartbeats detect lost connections without changing the playback state.
 
 To introduce MusicKit in the future, implement the catalog and player interfaces and keep the command/state exchange independent of the music backend.
 
@@ -74,13 +82,13 @@ A generic iOS Simulator build and a generic unsigned iOS device build can be run
 
 ```sh
 xcrun swiftc -swift-version 5 \
-  Wingman/Models/Album.swift Wingman/Models/Playback.swift \
+  Wingman/Models/Album.swift Wingman/Models/Playback.swift Wingman/Models/MediaFormat.swift \
   Wingman/Music/Catalog.swift Wingman/Connection/SessionSecurity.swift \
   Wingman/Features/Library/ShelfStore.swift \
   Checks/PrototypeChecks.swift -o /tmp/wingman-checks
 /tmp/wingman-checks /path/to/Wingman.app
 ```
 
-These checks cover audio decoding, shelf order and last browsed record persistence, catalog reconciliation, matching confirmation codes, command/state round trips, tampering, replay rejection and fresh connection keys. Complete the physical-device checklist above to verify discovery, permission prompts, live playback, UI behavior, approval and reconnection.
+These checks cover audio decoding, shelf order and last browsed record persistence, catalog reconciliation, format persistence, encrypted format requests and confirmations, legacy handshake decoding, matching confirmation codes, command/state round trips, tampering, replay rejection and fresh connection keys. Complete the physical-device checklist above to verify discovery, permission prompts, live playback, UI behavior, approval and reconnection.
 
 The satin gallery was built with Xcode 27.2 for iOS 16.2 or later. Simulator UI checks covered pinning, removing, reordering, restoring after launch, searching by song, pinching to change density, jumping through the alphabetical index, and returning from a record to the same list position. Paired iPhone and iPad simulators played the selected second track, paused, reconnected after the remote relaunched, and resumed. The signed app launched on an iPhone 15 and iPad Air (5th generation). Physical playback and reconnection still need a manual check because the iPhone's free-profile app limit prevented installing the UI test runner. Xcode 14.2 itself was not available for testing.
