@@ -34,16 +34,16 @@ Tap a sleeve to see its larger cover and track list. **Play on Turntable** sends
 
 On iPhone, use the playback destination button at the bottom of the screen. **This iPhone** plays music locally, including without Wi-Fi. Selecting an iPad pauses local playback and switches the controls to the iPad. Returning to This iPhone preserves the paused local selection and leaves the iPad playing independently.
 
-On iPad, tap the grid icon or **Open library** to browse and play any album or song directly. Local iPad commands and iPhone remote commands share the same playback state.
+On iPad, the Library opens with four sleeves across each shelf in landscape, a selected album and track list on the right, and playback controls at the bottom. Tap a cover to select it or tap a song to start playback. In portrait, tapping a cover opens the album detail. Tap **Turntable** to see the rotating record, then **Library** to return to the collection. Local iPad commands and iPhone remote commands share the same playback state and listening history.
 
 ## Test the two-device flow
 
 Connect both devices to the same Wi-Fi network, with peer-to-peer traffic allowed.
 
-1. Open Wingman on the iPad and allow Local Network access. Its turntable should read **Ready for iPhone**.
+1. Open Wingman on the iPad and allow Local Network access. Tap **Turntable** and open the iPad menu to check for **Ready for iPhone**.
 2. Open Wingman on the iPhone, tap the playback destination button, allow Local Network access, and select the iPad. Open a record and tap **Play on Turntable**. Tapping a numbered song queues that specific track instead. During playback, tap the mini-player artwork to open the device picker.
 3. For the first pairing, compare the six-digit codes on both screens. Tap **Codes match** on the iPhone and **Approve** on the iPad only when they match. This remembers the peer identity on each device. If you selected the iPad before choosing a record, tap **Play on Turntable**.
-4. Check that the record enters the platter, its label rotates, the tonearm moves into place, and audio plays on the iPad. On the iPhone, check the real track name and progress.
+4. Open **Turntable** on the iPad if the library is visible. Check that the record enters the platter, its label rotates, the tonearm moves into place, and audio plays on the iPad. On the iPhone, check the real track name and progress.
 5. On the iPad, drag the slider to seek within the current song or tap Previous to return to the prior song. Previous restarts the first song when it is already selected. Confirm that the iPhone follows each change. Tap pause, play, and next on the iPhone. Verify the iPad responds and the mini-player reflects the iPad's actual state. Let the first track end to verify automatic advance, then let the final track end.
 6. Tap Play on Turntable for two different albums in rapid succession. The latest selection should play.
 7. During playback, lock the iPhone or disable its Wi-Fi for several seconds. The iPad should keep playing until the record ends. Restore Wi-Fi and unlock the iPhone. The iPhone should reconnect automatically, retrieve the current track and elapsed time, and resume control.
