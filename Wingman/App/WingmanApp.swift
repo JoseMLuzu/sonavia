@@ -27,7 +27,7 @@ private struct TurntableRoot: View {
     }
 
     var body: some View {
-        TurntableView(catalog: catalog, host: host)
+        PadPlayerView(catalog: catalog, host: host)
             .preferredColorScheme(.dark)
             .task {
                 host.start()

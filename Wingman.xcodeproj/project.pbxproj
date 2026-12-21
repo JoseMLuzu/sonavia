@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		D123456789ABCDEF00000005 /* PadLibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D123456789ABCDEF00000006 /* PadLibraryView.swift */; };
 		D123456789ABCDEF00000003 /* RecordShelf.swift in Sources */ = {isa = PBXBuildFile; fileRef = D123456789ABCDEF00000004 /* RecordShelf.swift */; };
 		D123456789ABCDEF00000001 /* ShelfStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D123456789ABCDEF00000002 /* ShelfStore.swift */; };
 		06AF5D2672B716A512CB32A9 /* LocalAudioPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87A3431AD91F02AE0BC2DEE3 /* LocalAudioPlayer.swift */; };
@@ -26,6 +27,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		D123456789ABCDEF00000006 /* PadLibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadLibraryView.swift; sourceTree = "<group>"; };
 		D123456789ABCDEF00000004 /* RecordShelf.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordShelf.swift; sourceTree = "<group>"; };
 		D123456789ABCDEF00000002 /* ShelfStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShelfStore.swift; sourceTree = "<group>"; };
 		11326559ABB725C27E7CA35D /* Demo */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Demo; sourceTree = "<group>"; };
@@ -100,6 +102,7 @@
 			isa = PBXGroup;
 			children = (
 				432EE8E61A0FCFC9A98370FC /* TurntableView.swift */,
+				D123456789ABCDEF00000006 /* PadLibraryView.swift */,
 			);
 			path = Turntable;
 			sourceTree = "<group>";
@@ -248,6 +251,7 @@
 				D123456789ABCDEF00000003 /* RecordShelf.swift in Sources */,
 				4A77ACC8D2616B4453EC50F7 /* Design.swift in Sources */,
 				5BF45AD464237BEAFD9F2455 /* TurntableView.swift in Sources */,
+				D123456789ABCDEF00000005 /* PadLibraryView.swift in Sources */,
 				648B4244B8473E3F6A367B11 /* Album.swift in Sources */,
 				DD4CBC5587E15F6236C76ADC /* Playback.swift in Sources */,
 				0D40F513C0DD49780F5D261D /* Catalog.swift in Sources */,

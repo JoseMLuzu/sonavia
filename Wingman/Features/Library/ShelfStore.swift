@@ -40,7 +40,7 @@ final class ShelfStore: ObservableObject {
     private let defaults: UserDefaults
     private let storageKey = "wingman.personalShelf.v1"
 
-    init(albums catalogAlbums: [Album], defaults: UserDefaults = .standard) {
+    init(albums catalogAlbums: [Album], defaults: UserDefaults = .standard, initialDisplayCount: Int = 3) {
         self.defaults = defaults
 
         let saved = defaults.data(forKey: storageKey)
@@ -54,7 +54,7 @@ final class ShelfStore: ObservableObject {
         }
 
         albums = reconciled
-        hidden = saved?.hidden ?? Set(reconciled.dropFirst(max(3, saved?.order.count ?? 0)).map(\.id))
+        hidden = saved?.hidden ?? Set(reconciled.dropFirst(max(initialDisplayCount, saved?.order.count ?? 0)).map(\.id))
         history = saved?.history ?? []
         if let last = saved?.lastRecord, added.contains(last) {
             focusedID = last

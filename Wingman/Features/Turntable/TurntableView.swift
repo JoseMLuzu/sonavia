@@ -4,10 +4,8 @@ import UIKit
 struct TurntableView: View {
     let catalog: AlbumCatalog
     @ObservedObject var host: TurntableHost
-    @State private var libraryPresented = false
-    @State private var query = ""
+    let openLibrary: () -> Void
     @Environment(\.dynamicTypeSize) private var textSize
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var album: Album? {
         host.playback.albumID.flatMap { catalog.album(id: $0) }
@@ -18,19 +16,19 @@ struct TurntableView: View {
             let width = proxy.size.width
             let height = proxy.size.height
             let wide = width > height * 1.12 && width >= 820 && height >= 550 && !textSize.isAccessibilitySize
-            let radius = wide ? min(width * 0.315, height * 0.437) : min(width * 0.415, height * 0.32)
+            let radius = wide ? min(width * 0.305, height * 0.44) : min(width * 0.40, height * 0.32)
             if wide {
                 ZStack(alignment: .top) {
                     deck(radius)
-                        .position(x: width * 0.35, y: height * 0.51)
+                        .position(x: width * 0.34, y: height * 0.52)
                     ScrollView {
-                        panel(side: width * 0.23, compact: false)
+                        panel(side: width * 0.245, compact: false)
                             .frame(minHeight: height - 80)
                     }
                     .scrollIndicators(.hidden)
-                    .frame(width: width * 0.25, height: height - 80)
-                    .position(x: width * 0.847, y: height * 0.5 + 28)
-                    header.padding(.horizontal, width * 0.03)
+                    .frame(width: width * 0.27, height: height - 80)
+                    .position(x: width * 0.839, y: height * 0.5 + 24)
+                    header.padding(.horizontal, width * 0.035)
                 }
             } else {
                 ScrollView {
@@ -44,99 +42,44 @@ struct TurntableView: View {
             }
         }
         .foregroundColor(Color(white: 0.94))
-        .background {
-            let art = album.flatMap { catalog.resource(named: $0.artwork) }
-            ZStack {
-                Color(white: 0.043)
-                ZStack {
-                    RadialGradient(colors: [art == nil ? Color(white: 0.15) : ArtCache.tint(art).opacity(0.48), .clear],
-                                   center: .topLeading, startRadius: 0, endRadius: 820)
-                    RadialGradient(colors: [art == nil ? Color(white: 0.11) : ArtCache.tint(art, sampleRight: true).opacity(0.36), .clear],
-                                   center: .bottomTrailing, startRadius: 0, endRadius: 770)
-                }.id(art).transition(.opacity)
-            }.ignoresSafeArea().animation(.easeInOut(duration: reduceMotion ? 0.1 : 0.35), value: art)
-        }
-        .statusBarHidden()
-        .sheet(isPresented: $libraryPresented) {
-            NavigationView {
-                List {
-                    ForEach(catalog.albums.filter { album in
-                        query.isEmpty || ([album.title, album.artist] + album.tracks.map(\.title))
-                            .contains { $0.localizedCaseInsensitiveContains(query) }
-                    }) { album in
-                        DisclosureGroup {
-                            ForEach(album.tracks) { track in
-                                Button {
-                                    host.handle(.playTrack(album: album.id, track: track.id))
-                                    libraryPresented = false
-                                } label: {
-                                    HStack {
-                                        Text(track.title)
-                                        Spacer()
-                                        Text(timeLabel(track.duration)).foregroundStyle(.secondary)
-                                    }.frame(minHeight: 44)
-                                }
-                            }
-                        } label: {
-                            HStack(spacing: 12) {
-                                GalleryCover(album: album, catalog: catalog).frame(width: 56)
-                                VStack(alignment: .leading) {
-                                    Text(album.title)
-                                    Text(album.artist).font(.caption).foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Button {
-                                    host.handle(.playAlbum(album.id))
-                                    libraryPresented = false
-                                } label: {
-                                    Image(systemName: "play.fill").frame(width: 44, height: 44)
-                                }.buttonStyle(.borderless).accessibilityLabel("Play " + album.title)
-                            }
-                        }
-                    }
-                }
-                .navigationTitle("Library")
-                .searchable(text: $query, prompt: "Albums, artists or songs")
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Done") { libraryPresented = false }
-                    }
-                }
-            }.navigationViewStyle(.stack).preferredColorScheme(.dark)
-        }
-        .alert("Pair this iPhone?", isPresented: Binding(
-            get: { host.pairing != nil }, set: { _ in }
-        ), presenting: host.pairing) { request in
-            Button("Decline", role: .cancel) { host.deny(request) }
-            Button("Approve") { host.approve(request) }
-        } message: { request in
-            Text("\(request.name) wants to control this turntable. Approve only if its Wingman screen shows the same code: \(request.code)")
-        }
+        .background { PadAtmosphere(album: album, catalog: catalog) }
     }
 
     private var header: some View {
         VStack(alignment: .trailing) {
             HStack {
-                Text("Wingman").font(.title2.weight(.light)).tracking(1)
-                    .padding(.leading, 44)
+                Button(action: openLibrary) {
+                    Label("Library", systemImage: "chevron.left")
+                        .font(.title3)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Back to Library")
+
                 Spacer()
-                Button { libraryPresented = true } label: {
-                    Image(systemName: "square.grid.2x2").frame(width: 44, height: 44)
-                }.buttonStyle(.plain).accessibilityLabel("Open library")
+
                 Menu {
+                    Text(host.status)
                     Button("Retry network") { host.start() }
                     if host.rememberedController {
                         Button("Forget paired iPhone", role: .destructive) { host.forgetController() }
                     }
                 } label: {
-                    Label(host.status, systemImage: "iphone").font(.subheadline)
-                        .frame(minHeight: 44)
-                }.accessibilityHint("Turntable settings")
+                    HStack(spacing: 9) {
+                        if host.connected {
+                            Circle().fill(.white.opacity(0.78)).frame(width: 6, height: 6)
+                        }
+                        Label("iPad", systemImage: "ipad")
+                    }.font(.body).frame(minHeight: 44)
+                }
+                .accessibilityLabel(host.status)
+                .accessibilityHint("Turntable settings")
             }
             if host.permissionDenied {
                 Text(permissionMessage).font(.footnote).frame(maxWidth: 320)
             }
-        }.padding(.top, 6)
+        }.padding(.top, 26)
     }
 
     private func deck(_ radius: CGFloat) -> some View {
@@ -155,8 +98,8 @@ struct TurntableView: View {
                     .shadow(color: .black.opacity(0.6), radius: 10, y: 8)
                     .accessibilityLabel(album.title)
                 let metadata = VStack(alignment: .leading, spacing: 5) {
-                    Text(loading ? album.title : track?.title ?? album.title).font(.title)
-                    Text(album.artist).font(.title3).foregroundStyle(.secondary)
+                    Text(loading ? album.title : track?.title ?? album.title).font(.largeTitle.weight(.light))
+                    Text(album.artist).font(.title2.weight(.light)).foregroundStyle(.secondary)
                 }
                 if compact && !textSize.isAccessibilitySize {
                     HStack(spacing: 18) {
@@ -186,7 +129,7 @@ struct TurntableView: View {
                         .frame(width: 30, alignment: .leading).clipped()
                 }.padding(.bottom, 16).accessibilityHidden(true)
                 Text("Choose a record").font(.title2)
-                Button { libraryPresented = true } label: {
+                Button(action: openLibrary) {
                     Label("Open library", systemImage: "square.grid.2x2")
                         .frame(minHeight: 44)
                 }.buttonStyle(.bordered)
@@ -199,44 +142,129 @@ struct TurntableView: View {
 private struct DeckControls: View {
     let state: PlaybackState
     let send: (PlaybackCommand) -> Void
+
+    var body: some View {
+        VStack(spacing: 22) {
+            PadTrackSlider(state: state, inline: false, send: send)
+            PadTransport(state: state, spacious: true, send: send)
+        }
+    }
+}
+
+struct PadTrackSlider: View {
+    let state: PlaybackState
+    let inline: Bool
+    let send: (PlaybackCommand) -> Void
     @State private var scrub: Double?
 
     var body: some View {
-        VStack(spacing: 6) {
-            let duration = max(state.duration, 0.01)
-            Slider(value: Binding(get: { scrub ?? min(duration, state.elapsed) }, set: { scrub = $0 }),
-                   in: 0...duration, onEditingChanged: { editing in
-                if !editing, let value = scrub {
-                    send(.seek(value))
-                    scrub = nil
+        if inline {
+            HStack(spacing: 12) {
+                elapsed
+                slider
+                durationLabel
+            }
+        } else {
+            VStack(spacing: 0) {
+                slider
+                HStack {
+                    elapsed
+                    Spacer()
+                    durationLabel
                 }
-            })
-            .tint(.white).frame(minHeight: 44)
-            .disabled(state.error != nil || state.phase == .finished || state.duration <= 0)
-            .accessibilityLabel("Track position")
-            .accessibilityValue(timeLabel(scrub ?? state.elapsed))
-            HStack {
-                Text(timeLabel(scrub ?? state.elapsed))
-                Spacer()
-                Text(timeLabel(state.duration))
-            }.font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-            HStack {
-                control("backward.end.fill", "Previous track", .previous)
-                Spacer()
-                if state.phase == .playing {
-                    control("pause.fill", "Pause", .pause).font(.largeTitle)
-                } else {
-                    control("play.fill", "Play", .play).font(.largeTitle)
-                }
-                Spacer()
-                control("forward.end.fill", "Next track", .next)
-            }.font(.title2).padding(.top, 16).padding(.horizontal, 12)
+            }
         }
+    }
+
+    private var elapsed: some View {
+        Text(timeLabel(scrub ?? state.elapsed)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+    }
+
+    private var durationLabel: some View {
+        Text(timeLabel(state.duration)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+    }
+
+    private var canSeek: Bool {
+        state.error == nil && state.duration > 0 && (state.phase == .playing || state.phase == .paused)
+    }
+
+    private var slider: some View {
+        let duration = max(state.duration, 0.01)
+        return GeometryReader { geo in
+            let knobSize: CGFloat = 11
+            let travel = max(1, geo.size.width - knobSize)
+            let fraction = min(1, max(0, (scrub ?? state.elapsed) / duration))
+            ZStack(alignment: .leading) {
+                Capsule().fill(.white.opacity(0.20))
+                    .frame(height: 3)
+                    .padding(.horizontal, knobSize / 2)
+                Capsule().fill(.white.opacity(0.93))
+                    .frame(width: travel * fraction, height: 3)
+                    .offset(x: knobSize / 2)
+                Circle().fill(.white)
+                    .frame(width: knobSize, height: knobSize)
+                    .offset(x: travel * fraction)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { value in
+                    guard canSeek else { return }
+                    scrub = duration * min(1, max(0, (value.location.x - knobSize / 2) / travel))
+                }
+                .onEnded { value in
+                    guard canSeek else { scrub = nil; return }
+                    let position = duration * min(1, max(0, (value.location.x - knobSize / 2) / travel))
+                    send(.seek(position))
+                    scrub = nil
+                })
+        }
+        .frame(height: 44)
+        .opacity(canSeek ? 1 : 0.4)
+        .allowsHitTesting(canSeek)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Track position")
+        .accessibilityValue(timeLabel(scrub ?? state.elapsed))
+        .accessibilityAdjustableAction { direction in
+            guard canSeek else { return }
+            let step = max(1, state.duration * 0.05)
+            switch direction {
+            case .increment: send(.seek(min(state.duration, state.elapsed + step)))
+            case .decrement: send(.seek(max(0, state.elapsed - step)))
+            @unknown default: break
+            }
+        }
+        .disabled(!canSeek)
+    }
+
+}
+
+struct PadTransport: View {
+    let state: PlaybackState
+    let spacious: Bool
+    let send: (PlaybackCommand) -> Void
+
+    private var playing: Bool { state.phase == .playing || state.phase == .loading }
+
+    var body: some View {
+        HStack(spacing: spacious ? 8 : 12) {
+            control("backward.end.fill", "Previous track", .previous)
+                .font(.system(size: spacious ? 24 : 18, weight: .medium))
+            if spacious { Spacer(minLength: 0) }
+            control(playing ? "pause.fill" : "play.fill", playing ? "Pause" : "Resume", playing ? .pause : .play)
+                .font(.system(size: spacious ? 38 : 25, weight: .medium))
+            if spacious { Spacer(minLength: 0) }
+            control("forward.end.fill", "Next track", .next)
+                .font(.system(size: spacious ? 24 : 18, weight: .medium))
+                .disabled(state.phase == .finished)
+        }
+        .disabled(state.albumID == nil)
+        .opacity(state.albumID == nil ? 0.4 : 1)
     }
 
     private func control(_ symbol: String, _ label: String, _ command: PlaybackCommand) -> some View {
         Button { send(command) } label: {
-            Image(systemName: symbol).frame(minWidth: 48, minHeight: 48).contentShape(Rectangle())
+            Image(systemName: symbol).frame(minWidth: 44, minHeight: 48).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityLabel(label)
     }
 }

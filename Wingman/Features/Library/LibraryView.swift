@@ -470,7 +470,7 @@ private struct ShelfRecordRow: View {
     }
 }
 
-private struct ReorderRecords: View {
+struct ReorderRecords: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var shelf: ShelfStore
     let catalog: AlbumCatalog
