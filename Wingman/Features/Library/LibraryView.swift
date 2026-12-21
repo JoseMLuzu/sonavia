@@ -25,7 +25,6 @@ struct LibraryView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var section: GallerySection?
     @State private var presentedSheet: LibrarySheet?
-    @State private var pending: (album: String, track: String?)?
     @State private var openedAlbum: Album?
     @Namespace private var sleeveTransition
     @State private var sourceKey = ""
@@ -63,8 +62,15 @@ struct LibraryView: View {
         .foregroundColor(LibraryPalette.ink).buttonStyle(.plain)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 2) {
+                Button { presentedSheet = .turntables } label: {
+                    Label(controller.isLocal ? "This iPhone" : "iPad Remote", systemImage: controller.isLocal ? "iphone" : "ipad")
+                        .font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                        .frame(minHeight: 44)
+                }.accessibilityLabel("Playback destination")
+                    .accessibilityValue(controller.isLocal ? "This iPhone" : "iPad Remote")
+
                 if let code = controller.pairingCode { pairingBanner(code: code) }
-                if controller.selectedID != nil {
+                if controller.playback.albumID != nil || !controller.isLocal {
                     MiniPlayer(catalog: catalog, controller: controller, showAlbum: { album in
                         if openedAlbum?.id != album.id { open(album, key: "mini-" + album.id) }
                     }, chooseDevice: { presentedSheet = .turntables })
@@ -73,17 +79,19 @@ struct LibraryView: View {
             }
         }
         .onChange(of: controller.playback) { state in
-            if controller.phase == .connected, state.phase == .playing, let id = state.albumID { shelf.recordPlayback(id) }
+            if controller.canControlPlayback, state.phase == .playing, let id = state.albumID { shelf.recordPlayback(id) }
         }
         .onChange(of: controller.phase) { phase in
             if phase == .connected, controller.playback.phase == .playing, let id = controller.playback.albumID { shelf.recordPlayback(id) }
         }
-        .sheet(item: $presentedSheet, onDismiss: { pending = nil }) { sheet in
+        .sheet(item: $presentedSheet) { sheet in
             switch sheet {
             case .turntables:
-                DevicePicker(controller: controller) { device in
+                DevicePicker(controller: controller, chooseLocal: {
+                    controller.disconnect()
+                    presentedSheet = nil
+                }) { device in
                     controller.select(device)
-                    if let request = pending { controller.playAlbum(request.album, track: request.track) }
                     presentedSheet = nil
                 }.presentationDetents([.medium, .large])
             case .reorder:
@@ -108,7 +116,7 @@ struct LibraryView: View {
                     gallery(.played, shelf.recent, geometry.size.width)
                     gallery(.added, shelf.albums.sorted { ($0.addedOn ?? "") > ($1.addedOn ?? "") }, geometry.size.width)
                 }.padding(.top, 16).padding(.bottom, 18)
-                if controller.issue != nil && controller.selectedID == nil {
+                if !controller.isLocal && controller.issue != nil {
                     Button(controller.issue ?? "Turntables") { presentedSheet = .turntables }.font(.footnote).padding()
                 }
             }
@@ -134,8 +142,7 @@ struct LibraryView: View {
     }
 
     private func play(_ album: Album, track: String?) {
-        if controller.phase == .connected { controller.playAlbum(album.id, track: track) }
-        else { pending = (album.id, track); presentedSheet = .turntables }
+        controller.playAlbum(album.id, track: track)
     }
     private func pairingBanner(code: String) -> some View {
         HStack(spacing: 14) {
@@ -191,7 +198,7 @@ private struct AlbumDetailView: View {
                     HStack {
                         Text(album.artist).foregroundStyle(.secondary)
                         Spacer()
-                        if controller.phase == .connected && controller.playback.albumID == album.id {
+                        if controller.canControlPlayback && controller.playback.albumID == album.id {
                             Text(controller.playback.phase.label).font(.caption)
                         }
                     }
@@ -202,7 +209,7 @@ private struct AlbumDetailView: View {
                                     Text(String(format: "%02d", index+1)).foregroundStyle(.secondary)
                                     Text(track.title)
                                     Spacer()
-                                    if controller.phase == .connected && controller.playback.trackID == track.id {
+                                    if controller.canControlPlayback && controller.playback.trackID == track.id {
                                         Image(systemName: "waveform").accessibilityLabel("Current track")
                                     }
                                     Text(timeLabel(track.duration)).monospacedDigit().foregroundStyle(.secondary)
@@ -213,7 +220,7 @@ private struct AlbumDetailView: View {
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
             Button { play(nil) } label: {
-                Label("Play on Turntable", systemImage: "play").frame(minHeight: 50)
+                Label(controller.isLocal ? "Play" : "Play on Turntable", systemImage: "play").frame(minHeight: 50)
             }
         }
         .padding(.horizontal, 20).background(LibraryPalette.paper.ignoresSafeArea())
@@ -314,7 +321,7 @@ private struct MiniPlayer: View {
 
     private var state: PlaybackState { controller.playback }
     private var album: Album? { state.albumID.flatMap { catalog.album(id: $0) } }
-    private var connected: Bool { controller.phase == .connected }
+    private var connected: Bool { controller.canControlPlayback }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 19, style: .continuous)
@@ -340,7 +347,7 @@ private struct MiniPlayer: View {
                     .padding(.horizontal, 16).frame(minHeight: 50).contentShape(Rectangle())
                 }
             }
-            if let issue = controller.issue ?? (connected ? state.error : nil) {
+            if let issue = controller.playbackIssue {
                 Button(action: chooseDevice) {
                     Text(issue).font(.footnote).foregroundColor(WingmanColor.amber)
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -512,13 +519,14 @@ private struct ReorderRecords: View {
 private struct DevicePicker: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var controller: LibraryController
+    let chooseLocal: () -> Void
     let select: (DiscoveredTurntable) -> Void
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 17) {
                 HStack {
-                    Text("Turntables")
+                    Text("Playback destination")
                         .font(.system(.largeTitle))
                         .accessibilityAddTraits(.isHeader)
                     Spacer()
@@ -526,6 +534,17 @@ private struct DevicePicker: View {
                         .font(.subheadline.weight(.semibold))
                         .frame(minHeight: 44)
                 }
+
+                Button {
+                    chooseLocal()
+                } label: {
+                    HStack {
+                        Label("This iPhone", systemImage: "iphone")
+                        Spacer()
+                        if controller.isLocal { Image(systemName: "checkmark") }
+                    }.frame(minHeight: 44)
+                }
+                Text("Control an iPad").font(.subheadline).foregroundStyle(.secondary)
 
                 if controller.permissionDenied || controller.issue != nil {
                     Text(controller.issue ?? permissionMessage)
@@ -571,8 +590,6 @@ private struct DevicePicker: View {
                 }
 
                 if controller.selectedID != nil {
-                    Button("Disconnect iPhone") { controller.disconnect(); dismiss() }
-                        .frame(minHeight: 44)
                     Button("Forget pairing", role: .destructive) {
                         controller.forgetSelectedPairing()
                         dismiss()
@@ -582,6 +599,7 @@ private struct DevicePicker: View {
             }
             .padding(24)
         }
+        .task { controller.start() }
         .background { LibraryPaper() }
         .foregroundColor(LibraryPalette.ink)
         .tint(LibraryPalette.accent)

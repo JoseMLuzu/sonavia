@@ -21,7 +21,13 @@ struct AlbumSendEvent: Equatable {
 final class LibraryController: ObservableObject {
     @Published private(set) var turntables: [DiscoveredTurntable] = []
     @Published private(set) var selectedID: String?
-    @Published private(set) var playback = PlaybackState()
+    @Published private var remotePlayback = PlaybackState()
+    @Published private var localPlayback = PlaybackState()
+
+    var isLocal: Bool { selectedID == nil }
+    var canControlPlayback: Bool { isLocal || phase == .connected }
+    var playback: PlaybackState { isLocal ? localPlayback : remotePlayback }
+    var playbackIssue: String? { isLocal ? localPlayback.error : issue ?? (phase == .connected ? remotePlayback.error : nil) }
     @Published private(set) var phase: ControllerPhase = .searching
     @Published private(set) var pairingCode: String?
     @Published private(set) var needsCodeConfirmation = false
@@ -29,6 +35,7 @@ final class LibraryController: ObservableObject {
     @Published private(set) var issue: String?
     @Published private(set) var albumSendEvent: AlbumSendEvent?
 
+    private let localPlayer: RecordPlayer
     private let defaults: UserDefaults
     private var browser: NWBrowser?
     private var peer: FramedConnection?
@@ -47,9 +54,12 @@ final class LibraryController: ObservableObject {
     private let selectionKey = "selectedTurntable"
     private let pinsKey = "turntablePublicKeys"
 
-    init(defaults: UserDefaults = .standard) {
+    init(player: RecordPlayer, defaults: UserDefaults = .standard) {
+        localPlayer = player
         self.defaults = defaults
         selectedID = defaults.string(forKey: selectionKey)
+        localPlayback = player.state
+        player.onState = { [weak self] state in self?.localPlayback = state }
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
@@ -120,9 +130,10 @@ final class LibraryController: ObservableObject {
     }
 
     func select(_ turntable: DiscoveredTurntable) {
+        if isLocal { localPlayer.handle(.pause) }
         if selectedID != turntable.id {
             disconnectPeer()
-            playback = PlaybackState()
+            remotePlayback = PlaybackState()
             queuedAlbum = nil
         }
         selected = turntable
@@ -135,7 +146,11 @@ final class LibraryController: ObservableObject {
     }
 
     func playAlbum(_ id: String, track: String? = nil) {
-        guard selectedID != nil else { return }
+        if isLocal {
+            localPlayer.handle(track.map { .playTrack(album: id, track: $0) } ?? .playAlbum(id))
+            albumSendEvent = AlbumSendEvent(albumID: id)
+            return
+        }
         if phase == .connected {
             sendAlbum(id, track: track)
         } else {
@@ -148,6 +163,7 @@ final class LibraryController: ObservableObject {
     }
 
     func command(_ command: PlaybackCommand) {
+        if isLocal { localPlayer.handle(command); return }
         guard phase == .connected else { return }
         send(.command(command))
     }
@@ -160,7 +176,7 @@ final class LibraryController: ObservableObject {
         queuedAlbum = nil
         rejected = false
         issue = nil
-        playback = PlaybackState()
+        remotePlayback = PlaybackState()
         phase = .searching
     }
 
@@ -244,7 +260,7 @@ final class LibraryController: ObservableObject {
                     waitingApproval = state
                 } else {
                     guard phase == .connected else { throw ConnectionFailure.invalidMessage }
-                    playback = state
+                    remotePlayback = state
                 }
             case .denied:
                 guard phase == .pairing else { throw ConnectionFailure.invalidMessage }
@@ -272,7 +288,7 @@ final class LibraryController: ObservableObject {
         pins[id] = hello.identity
         defaults.set(pins, forKey: pinsKey)
         waitingApproval = nil
-        playback = state
+        remotePlayback = state
         phase = .connected
         pairingCode = nil
         if let album = queuedAlbum {

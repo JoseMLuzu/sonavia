@@ -60,7 +60,7 @@ struct GalleryRow: View {
                 .frame(minHeight: 44).contentShape(Rectangle())
             }
             if albums.isEmpty {
-                Text(section == .played ? "Records you play on the turntable appear here." : "Pin albums to display them here.")
+                Text(section == .played ? "Records you play appear here." : "Pin albums to display them here.")
                     .font(.subheadline).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: side, alignment: .leading)
             } else {

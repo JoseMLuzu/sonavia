@@ -43,15 +43,20 @@ private struct TurntableRoot: View {
 
 private struct LibraryRoot: View {
     let catalog: AlbumCatalog
-    @StateObject private var controller = LibraryController()
+    @StateObject private var controller: LibraryController
+
+    init(catalog: AlbumCatalog) {
+        self.catalog = catalog
+        _controller = StateObject(wrappedValue: LibraryController(player: LocalAudioPlayer(catalog: catalog)))
+    }
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         LibraryView(catalog: catalog, controller: controller)
             .preferredColorScheme(.dark)
-            .task { controller.start() }
+            .task { if !controller.isLocal { controller.start() } }
             .onChange(of: scenePhase) { phase in
-                if phase == .active { controller.start() }
+                if phase == .active && !controller.isLocal { controller.start() }
             }
     }
 }
