@@ -290,9 +290,9 @@ private struct Platter: View {
         guard state.phase == .playing || (state.phase == .paused && state.error == nil) else { return 0 }
         // Triangle from spindle to pivot to stylus, in units of platter radius.
         let distance = hypot(0.97, 0.82)
-        let length = 1.41
+        let length = hypot(0.08, 1.425)
         let groove = 0.935 - 0.53 * progress
-        return atan2(0.97, 0.82) - acos((distance * distance + length * length - groove * groove) / (2 * distance * length))
+        return atan2(0.97, 0.82) - acos((distance * distance + length * length - groove * groove) / (2 * distance * length)) - atan2(0.08, 1.425)
     }
 
     var body: some View {
@@ -305,7 +305,7 @@ private struct Platter: View {
                     Circle().fill(Color(white: 0.027))
                     Circle().fill(SurfaceTexture.glints)
                     Image(uiImage: SurfaceTexture.grooves).resizable()
-                    Circle().fill(Color(white: 0.035)).frame(width: radius * 0.78)
+                    Circle().fill(Color(white: 0.035)).frame(width: radius * 0.79)
                     SpinningLabel(album: album, catalog: catalog, playing: state.phase == .playing)
                         .frame(width: radius * 0.66, height: radius * 0.66)
                 }
@@ -417,20 +417,36 @@ private struct Arm: View {
                     .offset(y: radius * 0.145).rotationEffect(.degrees(45 + Double(index) * 90))
             }
             ZStack {
-                Rectangle().fill(steel).frame(width: radius * 0.058, height: radius * 1.47)
-                    .offset(y: radius * 0.485)
+                ArmShaft(radius: radius)
+                    .stroke(Color(white: 0.10), style: StrokeStyle(lineWidth: radius * 0.062, lineCap: .round))
+                ArmShaft(radius: radius)
+                    .stroke(LinearGradient(colors: [.gray, .white, Color(white: 0.42), .gray],
+                                           startPoint: .topLeading, endPoint: .bottomTrailing),
+                            style: StrokeStyle(lineWidth: radius * 0.047, lineCap: .round))
+                ArmShaft(radius: radius)
+                    .stroke(.white.opacity(0.58), style: StrokeStyle(lineWidth: radius * 0.009, lineCap: .round))
+                    .offset(x: -radius * 0.012)
+                RoundedRectangle(cornerRadius: 4).fill(steel)
+                    .frame(width: radius * 0.12, height: radius * 0.16).offset(y: -radius * 0.21)
                 RoundedRectangle(cornerRadius: 3).fill(steel)
-                    .frame(width: radius * 0.12, height: radius * 0.13).offset(y: -radius * 0.21)
-                Rectangle().fill(steel).frame(width: radius * 0.025, height: radius * 0.09)
-                    .offset(y: radius * 1.365)
-                RoundedRectangle(cornerRadius: 3).fill(Color(white: 0.13))
-                    .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(.white.opacity(0.28)))
-                    .frame(width: radius * 0.096, height: radius * 0.255)
-                    .overlay(HStack(spacing: radius * 0.025) {
-                        ForEach(0..<2) { _ in Circle().fill(metal).frame(width: radius * 0.026) }
-                    }.offset(y: radius * 0.055))
-                    .offset(y: radius * 1.23)
+                    .frame(width: radius * 0.084, height: radius * 0.18)
+                    .offset(y: radius * 0.19)
+                ZStack {
+                    Rectangle().fill(steel).frame(width: radius * 0.026, height: radius * 0.10)
+                        .offset(y: radius * 0.114)
+                    RoundedRectangle(cornerRadius: 3).fill(
+                        LinearGradient(colors: [Color(white: 0.30), Color(white: 0.09)],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(.white.opacity(0.32)))
+                        .frame(width: radius * 0.105, height: radius * 0.25)
+                        .overlay(HStack(spacing: radius * 0.025) {
+                            ForEach(0..<2) { _ in Circle().fill(metal).frame(width: radius * 0.024) }
+                        }.offset(y: radius * 0.066))
+                }
+                .rotationEffect(.radians(0.27))
+                .offset(x: -radius * 0.04, y: radius * 1.27)
             }
+            .frame(width: radius * 0.37, height: radius * 0.37)
             .shadow(color: .black, radius: raised ? 6 : 2, x: raised ? 7 : 2, y: raised ? 10 : 3)
             .rotationEffect(.radians(angle))
             .animation(reduced ? nil : .easeInOut(duration: 0.46), value: angle)
@@ -438,5 +454,24 @@ private struct Arm: View {
             Circle().fill(.black).frame(width: radius * 0.235)
             Circle().fill(metal).frame(width: radius * 0.19)
         }.frame(width: radius * 0.37, height: radius * 0.37)
+    }
+}
+
+/// A single rigid curved arm, drawn in coordinates relative to its pivot.
+private struct ArmShaft: Shape {
+    let radius: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let center = CGPoint(x: rect.midX, y: rect.midY)
+        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CGPoint(x: center.x + x * radius, y: center.y + y * radius)
+        }
+        var path = Path()
+        path.move(to: point(0, 0))
+        path.addCurve(to: point(0.045, 0.69),
+                      control1: point(0.01, 0.25), control2: point(0.07, 0.47))
+        path.addCurve(to: point(-0.04, 1.27),
+                      control1: point(0.035, 0.86), control2: point(0.005, 1.11))
+        return path
     }
 }
