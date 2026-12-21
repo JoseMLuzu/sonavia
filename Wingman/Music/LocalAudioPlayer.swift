@@ -84,6 +84,13 @@ final class LocalAudioPlayer: NSObject, RecordPlayer, AVAudioPlayerDelegate {
                 updateProgress()
                 state.phase = .paused
             }
+        case .previous:
+            loadTrack(index: max(0, trackIndex - 1), animate: false)
+        case .seek(let seconds):
+            guard seconds.isFinite, let player = player,
+                  state.phase == .playing || state.phase == .paused else { return }
+            player.currentTime = min(max(0, seconds), max(0, player.duration - 0.01))
+            state.elapsed = player.currentTime
         case .next:
             if let album = album, trackIndex + 1 < album.tracks.count {
                 loadTrack(index: trackIndex + 1, animate: false)
@@ -109,30 +116,29 @@ final class LocalAudioPlayer: NSObject, RecordPlayer, AVAudioPlayerDelegate {
         state = PlaybackState(albumID: album.id, trackID: track.id, phase: .loading,
                               elapsed: 0, duration: track.duration)
         let generation = loadGeneration
-        let work = DispatchWorkItem { [weak self] in
-            guard let self = self, self.loadGeneration == generation else { return }
-            self.pendingLoad = nil
-            self.prepare(track)
-        }
-        pendingLoad = work
-        // A brief cancellable cueing interval also allows the sleeve/record animation.
-        DispatchQueue.main.asyncAfter(deadline: .now() + (animate ? 0.65 : 0.08), execute: work)
-    }
-
-    private func prepare(_ track: Track) {
-        do {
-            guard let url = catalog.resource(named: track.audioFile) else {
-                throw CocoaError(.fileNoSuchFile)
+        let url = catalog.resource(named: track.audioFile)
+        let cue = DispatchTime.now() + (animate ? 0.65 : 0.08)
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let audio = url.flatMap { try? AVAudioPlayer(contentsOf: $0) }
+            let ready = audio?.prepareToPlay() == true
+            DispatchQueue.main.async {
+                guard let self = self, self.loadGeneration == generation else { return }
+                guard ready, let audio = audio else {
+                    self.state.phase = .paused
+                    self.state.error = "Could not load this track. Tap Play to retry."
+                    return
+                }
+                let work = DispatchWorkItem { [weak self] in
+                    guard let self = self, self.loadGeneration == generation else { return }
+                    self.pendingLoad = nil
+                    audio.delegate = self
+                    self.player = audio
+                    self.state.duration = audio.duration
+                    self.start(audio)
+                }
+                self.pendingLoad = work
+                DispatchQueue.main.asyncAfter(deadline: cue, execute: work)
             }
-            let audio = try AVAudioPlayer(contentsOf: url)
-            audio.delegate = self
-            audio.prepareToPlay()
-            player = audio
-            state.duration = audio.duration
-            start(audio)
-        } catch {
-            state.phase = .paused
-            state.error = "Could not load this track. Tap Play to retry."
         }
     }
 

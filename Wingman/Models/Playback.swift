@@ -18,5 +18,7 @@ enum PlaybackCommand: Codable, Equatable {
     case playTrack(album: String, track: String)
     case play
     case pause
+    case previous
+    case seek(TimeInterval)
     case next
 }
