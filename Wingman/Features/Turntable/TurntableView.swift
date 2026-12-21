@@ -5,11 +5,43 @@ struct TurntableView: View {
     let catalog: AlbumCatalog
     @ObservedObject var host: TurntableHost
     let openLibrary: () -> Void
+    @EnvironmentObject private var formats: FormatSelectionStore
+
+    var body: some View {
+        ImmersivePlayer(catalog: catalog, format: formats.active, state: host.playback,
+                        enabled: true, canEject: true, send: host.handle, back: openLibrary) {
+            Menu {
+                Text(host.status)
+                Button("Retry network") { host.start() }
+                if host.rememberedController {
+                    Button("Forget paired iPhone", role: .destructive) { host.forgetController() }
+                }
+            } label: {
+                HStack(spacing: 9) {
+                    if host.connected { Circle().fill(.white.opacity(0.78)).frame(width: 6, height: 6) }
+                    Label("iPad", systemImage: "ipad")
+                }.font(.body).frame(minHeight: 44)
+            }
+            .accessibilityLabel(host.status)
+            .accessibilityHint("Player settings")
+        }
+    }
+}
+
+struct ImmersivePlayer<Destination: View>: View {
+    let catalog: AlbumCatalog
+    let format: MediaFormat
+    let state: PlaybackState
+    let enabled: Bool
+    let canEject: Bool
+    let send: (PlaybackCommand) -> Void
+    let back: () -> Void
+    var backAccessibilityLabel = "Back to Library"
+    var showsMechanism = true
+    @ViewBuilder let destination: () -> Destination
     @Environment(\.dynamicTypeSize) private var textSize
 
-    private var album: Album? {
-        host.playback.albumID.flatMap { catalog.album(id: $0) }
-    }
+    private var album: Album? { state.albumID.flatMap { catalog.album(id: $0) } }
 
     var body: some View {
         GeometryReader { proxy in
@@ -17,9 +49,18 @@ struct TurntableView: View {
             let height = proxy.size.height
             let wide = width > height * 1.12 && width >= 820 && height >= 550 && !textSize.isAccessibilitySize
             let radius = wide ? min(width * 0.305, height * 0.44) : min(width * 0.40, height * 0.32)
-            if wide {
+            if !showsMechanism {
+                ScrollView {
+                    VStack(spacing: 26) {
+                        header
+                        panel(side: min(width - 40, 500), compact: false)
+                    }
+                    .padding(.horizontal, 20).padding(.bottom, 24)
+                    .frame(maxWidth: .infinity)
+                }
+            } else if wide {
                 ZStack(alignment: .top) {
-                    deck(radius)
+                    deck(radius: radius, width: min(width * 0.60, height * (format == .cassette ? 0.98 : 0.76)))
                         .position(x: width * 0.34, y: height * 0.52)
                     ScrollView {
                         panel(side: width * 0.245, compact: false)
@@ -32,10 +73,10 @@ struct TurntableView: View {
                 }
             } else {
                 ScrollView {
-                    VStack(spacing: 34) {
+                    VStack(spacing: 24) {
                         header
-                        deck(radius)
-                        panel(side: min(width - 48, 500), compact: true)
+                        deck(radius: radius, width: min(max(100, width - 40), 620))
+                        panel(side: min(width - 40, 500), compact: true)
                     }
                     .padding(.horizontal, 20).padding(.bottom, 24)
                 }
@@ -46,60 +87,50 @@ struct TurntableView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .trailing) {
-            HStack {
-                Button(action: openLibrary) {
-                    Label("Library", systemImage: "chevron.left")
-                        .font(.title3)
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Back to Library")
-
-                Spacer()
-
-                Menu {
-                    Text(host.status)
-                    Button("Retry network") { host.start() }
-                    if host.rememberedController {
-                        Button("Forget paired iPhone", role: .destructive) { host.forgetController() }
-                    }
-                } label: {
-                    HStack(spacing: 9) {
-                        if host.connected {
-                            Circle().fill(.white.opacity(0.78)).frame(width: 6, height: 6)
-                        }
-                        Label("iPad", systemImage: "ipad")
-                    }.font(.body).frame(minHeight: 44)
-                }
-                .accessibilityLabel(host.status)
-                .accessibilityHint("Turntable settings")
+        HStack {
+            Button(action: back) {
+                Label("Library", systemImage: "chevron.left")
+                    .font(.body).frame(minHeight: 44).contentShape(Rectangle())
             }
-            if host.permissionDenied {
-                Text(permissionMessage).font(.footnote).frame(maxWidth: 320)
-            }
-        }.padding(.top, 26)
+            .buttonStyle(.plain)
+            .accessibilityLabel(backAccessibilityLabel)
+            Spacer()
+            destination()
+        }
+        .padding(.top, 26)
     }
 
-    private func deck(_ radius: CGFloat) -> some View {
-        Platter(radius: radius, album: album, catalog: catalog, state: host.playback)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Turntable, " + host.playback.phase.label)
+    @ViewBuilder private func deck(radius: CGFloat, width: CGFloat) -> some View {
+        switch format {
+        case .vinyl:
+            Platter(radius: radius, album: album, catalog: catalog, state: state)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Turntable, " + state.phase.label)
+        case .cassette:
+            CassetteDeck(album: album, catalog: catalog, state: state, canEject: canEject, send: send)
+                .frame(width: width)
+                .disabled(!enabled)
+        case .cd:
+            CDDeck(album: album, catalog: catalog, state: state, canEject: canEject, send: send)
+                .frame(width: width)
+                .disabled(!enabled)
+        }
     }
 
     @ViewBuilder private func panel(side: CGFloat, compact: Bool) -> some View {
         if let album = album {
-            let state = host.playback
             let track = album.tracks.first { $0.id == state.trackID }
             let loading = state.phase == .loading
-            VStack(alignment: .leading, spacing: 20) {
-                let cover = GalleryCover(album: album, catalog: catalog)
+            VStack(alignment: .leading, spacing: 18) {
+                let cover = MediaObject(album: album, catalog: catalog, format: format == .cd ? .cd : .vinyl)
                     .shadow(color: .black.opacity(0.6), radius: 10, y: 8)
                     .accessibilityLabel(album.title)
                 let metadata = VStack(alignment: .leading, spacing: 5) {
                     Text(loading ? album.title : track?.title ?? album.title).font(.largeTitle.weight(.light))
                     Text(album.artist).font(.title2.weight(.light)).foregroundStyle(.secondary)
+                    if loading || state.phase == .paused || state.phase == .finished {
+                        Text(state.phase.label).font(.caption).foregroundStyle(.secondary)
+                    }
                 }
                 if compact && !textSize.isAccessibilitySize {
                     HStack(spacing: 18) {
@@ -110,30 +141,20 @@ struct TurntableView: View {
                     cover.frame(width: compact ? side * 0.45 : side)
                     metadata
                 }
-                if loading {
-                    HStack { ProgressView(); Text("Loading record…") }
-                        .frame(maxWidth: .infinity, minHeight: 112)
-                } else {
-                    if let error = state.error { Text(error).font(.callout) }
-                    DeckControls(state: state, send: host.handle).id(state.trackID)
-                }
+                if let error = state.error { Text(error).font(.callout) }
+                DeckControls(state: state, send: send).id(state.trackID)
+                    .disabled(!enabled)
             }.frame(width: side, alignment: .leading)
         } else {
-            VStack(spacing: 9) {
-                HStack(spacing: 0) {
-                    Rectangle().stroke().frame(width: 68, height: 68)
-                    ZStack {
-                        Circle().stroke()
-                        Circle().stroke().padding(18)
-                    }.frame(width: 60, height: 60).offset(x: -30).clipped()
-                        .frame(width: 30, alignment: .leading).clipped()
-                }.padding(.bottom, 16).accessibilityHidden(true)
-                Text("Choose a record").font(.title2)
-                Button(action: openLibrary) {
-                    Label("Open library", systemImage: "square.grid.2x2")
-                        .frame(minHeight: 44)
+            VStack(spacing: 12) {
+                Image(systemName: format == .cassette ? "rectangle.inset.filled" : "opticaldisc")
+                    .font(.system(size: 42, weight: .ultraLight))
+                    .accessibilityHidden(true)
+                Text(format == .vinyl ? "Choose a record" : format == .cassette ? "Choose a cassette" : "Choose a CD")
+                    .font(.title2)
+                Button(action: back) {
+                    Label("Open library", systemImage: "square.grid.2x2").frame(minHeight: 44)
                 }.buttonStyle(.bordered)
-                Text("Or control from your iPhone").font(.caption).foregroundStyle(.secondary)
             }.multilineTextAlignment(.center)
         }
     }
