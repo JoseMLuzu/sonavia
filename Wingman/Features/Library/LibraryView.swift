@@ -65,8 +65,10 @@ struct LibraryView: View {
             VStack(spacing: 2) {
                 if let code = controller.pairingCode { pairingBanner(code: code) }
                 if controller.selectedID != nil {
-                    MiniPlayer(catalog: catalog, controller: controller) { presentedSheet = .turntables }
-                        .padding(.horizontal, 12)
+                    MiniPlayer(catalog: catalog, controller: controller, showAlbum: { album in
+                        if openedAlbum?.id != album.id { open(album, key: "mini-" + album.id) }
+                    }, chooseDevice: { presentedSheet = .turntables })
+                    .padding(.horizontal, 12)
                 }
             }
         }
@@ -304,81 +306,129 @@ struct VinylDisc: View {
 private struct MiniPlayer: View {
     let catalog: AlbumCatalog
     @ObservedObject var controller: LibraryController
+    let showAlbum: (Album) -> Void
     let chooseDevice: () -> Void
 
-    private var album: Album? {
-        controller.playback.albumID.flatMap { catalog.album(id: $0) }
-    }
+    @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private var state: PlaybackState { controller.playback }
+    private var album: Album? { state.albumID.flatMap { catalog.album(id: $0) } }
     private var connected: Bool { controller.phase == .connected }
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 19, style: .continuous)
         VStack(spacing: 0) {
             if let album = album {
-                if connected {
-                    ProgressView(value: min(max(controller.playback.elapsed, 0), max(controller.playback.duration, 0.1)),
-                                 total: max(controller.playback.duration, 0.1))
-                        .tint(WingmanColor.amber)
-                        .accessibilityLabel("Track progress")
-                        .accessibilityValue("\(timeLabel(controller.playback.elapsed)) of \(timeLabel(controller.playback.duration))")
+                let stacked = textSize >= .xxLarge
+                let layout = stacked ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 4))
+                layout {
+                    song(album)
+                    controls
                 }
-
-                HStack(spacing: 12) {
-                    Button(action: chooseDevice) { GalleryCover(album: album, catalog: catalog).frame(width: 44, height: 44) }
-                        .accessibilityLabel("Select turntable")
-                        .clipShape(RoundedRectangle(cornerRadius: 2))
-
-                    VStack(alignment: .leading, spacing: 4) {
-                        let track = album.tracks.first { $0.id == controller.playback.trackID }
-                        Text(track?.title ?? album.title)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundColor(WingmanColor.paper)
-                            .lineLimit(1)
-                        Text(connected ? "\(album.artist) · \(controller.playback.phase.label)" : connectionLabel)
-                            .font(.system(.caption2, design: .monospaced))
-                            .foregroundColor(WingmanColor.muted)
-                            .lineLimit(1)
-                    }
-                    Spacer(minLength: 1)
-
-                    let playing = controller.playback.phase == .playing || controller.playback.phase == .loading
-                    iconButton(playing ? "pause.fill" : "play.fill", playing ? "Pause" : "Resume") {
-                        controller.command(playing ? .pause : .play)
-                    }.disabled(!connected)
-                    iconButton("forward.end.fill", "Next track") { controller.command(.next) }.disabled(!connected)
-                }
-                .padding(14)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 9)
             } else {
                 Button(action: chooseDevice) {
                     HStack(spacing: 10) {
-                        StatusLight(active: connected)
+                        Image(systemName: "airplayaudio")
                         Text(connected ? "Turntable ready" : connectionLabel)
                             .font(.subheadline.weight(.medium))
-                            .foregroundColor(WingmanColor.paper)
                         Spacer()
-                        Image(systemName: "airplayaudio")
-                            .foregroundColor(WingmanColor.amber)
-                            .font(.system(size: 16))
+                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
                     }
-                    .frame(minHeight: 46)
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, 16).frame(minHeight: 50).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
             }
-
-            if let issue = controller.issue ?? (connected ? controller.playback.error : nil) {
+            if let issue = controller.issue ?? (connected ? state.error : nil) {
                 Button(action: chooseDevice) {
-                    Text(issue)
-                        .font(.caption)
-                        .foregroundColor(WingmanColor.amber)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(issue).font(.footnote).foregroundColor(WingmanColor.amber)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .padding(.horizontal, 14)
                 }
-                .buttonStyle(.plain)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 10)
             }
         }
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .buttonStyle(.plain)
+        .foregroundColor(LibraryPalette.ink)
+        .background {
+            shape.fill(.ultraThinMaterial)
+            if let album = album {
+                let tint = ArtCache.tint(catalog.resource(named: album.artwork))
+                shape.fill(LinearGradient(colors: [tint.opacity(0.42), .black.opacity(0.15)],
+                                          startPoint: .leading, endPoint: .trailing))
+            }
+        }
+        .overlay(shape.strokeBorder(.white.opacity(0.12), lineWidth: 0.7))
+        .overlay(alignment: .bottom) {
+            if connected && state.duration > 0 && state.error == nil {
+                GeometryReader { proxy in
+                    Capsule().fill(.white.opacity(0.15))
+                        .overlay(alignment: .leading) {
+                            Capsule().fill(.white.opacity(0.8))
+                                .frame(width: proxy.size.width * min(1, max(0, state.elapsed / state.duration)))
+                                .animation(reduceMotion ? nil : .linear(duration: 0.25), value: state.elapsed)
+                        }
+                }
+                .id(state.trackID)
+                .frame(height: 2).padding(.horizontal, 20).padding(.bottom, 3)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Track progress")
+                .accessibilityValue("\(timeLabel(state.elapsed)) of \(timeLabel(state.duration))")
+            }
+        }
+        .shadow(color: .black.opacity(0.28), radius: 10, y: 5)
+        .padding(.bottom, 5)
+    }
+
+    private func song(_ album: Album) -> some View {
+        let track = album.tracks.first { $0.id == state.trackID }
+        let title = track?.title ?? album.title
+        return HStack(spacing: 11) {
+            Button(action: chooseDevice) {
+                GalleryCover(album: album, catalog: catalog)
+                    .frame(width: 44, height: 44)
+                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            }
+            .accessibilityLabel("Select turntable")
+            Button {
+                if connected { showAlbum(album) } else { chooseDevice() }
+            } label: {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.subheadline.weight(.semibold))
+                    Text(subtitle(album)).font(.caption).foregroundColor(.white.opacity(0.72))
+                }
+                .multilineTextAlignment(.leading)
+                .lineLimit(textSize.isAccessibilitySize ? 3 : 1)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .accessibilityHint(connected ? "Open \(album.title)" : "Select turntable")
+        }
+    }
+
+    private func subtitle(_ album: Album) -> String {
+        guard connected else { return connectionLabel }
+        switch state.phase {
+        case .loading: return "Loading…"
+        case .paused: return "Paused · " + album.artist
+        case .finished: return "Finished · " + album.artist
+        default: return album.artist
+        }
+    }
+
+    private var controls: some View {
+        let active = state.phase == .playing || state.phase == .loading
+        return HStack(spacing: 0) {
+            iconButton("backward.end.fill", "Previous track") { controller.command(.previous) }
+            iconButton(active ? "pause.fill" : "play.fill", active ? "Pause" : "Resume") {
+                controller.command(active ? .pause : .play)
+            }.font(.system(size: 22, weight: .medium))
+            iconButton("forward.end.fill", "Next track") { controller.command(.next) }
+                .disabled(state.phase == .finished)
+        }
+        .font(.system(size: 16, weight: .medium))
+        .disabled(!connected)
+        .opacity(connected ? 1 : 0.4)
     }
 
     private var connectionLabel: String {
