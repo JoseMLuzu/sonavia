@@ -19,15 +19,19 @@ struct WingmanApp: App {
 private struct TurntableRoot: View {
     let catalog: AlbumCatalog
     @StateObject private var host: TurntableHost
+    @StateObject private var formats: FormatSelectionStore
     @Environment(\.scenePhase) private var scenePhase
 
     init(catalog: AlbumCatalog) {
         self.catalog = catalog
-        _host = StateObject(wrappedValue: TurntableHost(player: LocalAudioPlayer(catalog: catalog)))
+        let formats = FormatSelectionStore()
+        _formats = StateObject(wrappedValue: formats)
+        _host = StateObject(wrappedValue: TurntableHost(player: LocalAudioPlayer(catalog: catalog), formats: formats))
     }
 
     var body: some View {
         PadPlayerView(catalog: catalog, host: host)
+            .environmentObject(formats)
             .preferredColorScheme(.dark)
             .task {
                 host.start()
@@ -44,15 +48,19 @@ private struct TurntableRoot: View {
 private struct LibraryRoot: View {
     let catalog: AlbumCatalog
     @StateObject private var controller: LibraryController
+    @StateObject private var formats: FormatSelectionStore
 
     init(catalog: AlbumCatalog) {
         self.catalog = catalog
-        _controller = StateObject(wrappedValue: LibraryController(player: LocalAudioPlayer(catalog: catalog)))
+        let formats = FormatSelectionStore()
+        _formats = StateObject(wrappedValue: formats)
+        _controller = StateObject(wrappedValue: LibraryController(player: LocalAudioPlayer(catalog: catalog), formats: formats))
     }
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         LibraryView(catalog: catalog, controller: controller)
+            .environmentObject(formats)
             .preferredColorScheme(.dark)
             .task { if !controller.isLocal { controller.start() } }
             .onChange(of: scenePhase) { phase in

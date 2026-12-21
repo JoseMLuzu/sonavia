@@ -17,6 +17,8 @@ final class TurntableHost: ObservableObject {
     @Published private(set) var permissionDenied = false
     @Published private(set) var rememberedController = false
 
+    private let formats: FormatSelectionStore
+    private var requestedFormat: MediaFormat?
     private let player: RecordPlayer
     private let defaults: UserDefaults
     private var identity: InstallationIdentity?
@@ -34,7 +36,8 @@ final class TurntableHost: ObservableObject {
 
     private let pinKey = "approvedControllerKey"
 
-    init(player: RecordPlayer, defaults: UserDefaults = .standard) {
+    init(player: RecordPlayer, formats: FormatSelectionStore, defaults: UserDefaults = .standard) {
+        self.formats = formats
         self.player = player
         self.defaults = defaults
         rememberedController = defaults.data(forKey: pinKey) != nil
@@ -46,6 +49,10 @@ final class TurntableHost: ObservableObject {
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
         RunLoop.main.add(timer, forMode: .common)
         heartbeat = timer
+        formats.onSelection = { [weak self] format in
+            guard let self = self, self.approved, self.requestedFormat != nil else { return }
+            self.send(.formatState(format, requestID: nil))
+        }
     }
 
     deinit {
@@ -163,10 +170,11 @@ final class TurntableHost: ObservableObject {
         case .encrypted(let sequence, let box):
             let message = try security.open(sequence: sequence, box: box)
             switch message {
-            case .ready(let needsConfirmation):
+            case .ready(let needsConfirmation, let format):
                 guard !approved, !awaitingApproval, let hello = peerHello, let code = security.code else {
                     throw ConnectionFailure.invalidMessage
                 }
+                requestedFormat = format
                 if !needsConfirmation, defaults.data(forKey: pinKey) == hello.identity {
                     approvePeer()
                 } else {
@@ -176,6 +184,10 @@ final class TurntableHost: ObservableObject {
                 }
             case .ping:
                 break
+            case .setFormat(let format, let requestID):
+                guard approved, requestedFormat != nil else { throw ConnectionFailure.untrustedPeer }
+                formats.select(format, notify: false)
+                send(.formatState(formats.active, requestID: requestID))
             case .command(let command):
                 guard approved else { throw ConnectionFailure.untrustedPeer }
                 player.handle(command)
@@ -200,7 +212,10 @@ final class TurntableHost: ObservableObject {
         approved = true
         connected = true
         status = "Connected · \(hello.name)"
-        send(.approved(player.state))
+        if let requestedFormat = requestedFormat {
+            formats.select(requestedFormat, notify: false)
+        }
+        send(.approved(player.state, format: requestedFormat == nil ? nil : formats.active))
     }
 
     func deny(_ request: PairingRequest) {
@@ -247,6 +262,7 @@ final class TurntableHost: ObservableObject {
         security = nil
         commitment = nil
         peerHello = nil
+        requestedFormat = nil
         pairing = nil
         approved = false
         awaitingApproval = false

@@ -35,6 +35,11 @@ final class LibraryController: ObservableObject {
     @Published private(set) var issue: String?
     @Published private(set) var albumSendEvent: AlbumSendEvent?
 
+    @Published private(set) var confirmedFormat: MediaFormat?
+    private var pendingFormatRequest: UUID?
+    private var waitingFormat: MediaFormat?
+    private let formats: FormatSelectionStore
+
     private let localPlayer: RecordPlayer
     private let defaults: UserDefaults
     private var browser: NWBrowser?
@@ -54,7 +59,8 @@ final class LibraryController: ObservableObject {
     private let selectionKey = "selectedTurntable"
     private let pinsKey = "turntablePublicKeys"
 
-    init(player: RecordPlayer, defaults: UserDefaults = .standard) {
+    init(player: RecordPlayer, formats: FormatSelectionStore, defaults: UserDefaults = .standard) {
+        self.formats = formats
         localPlayer = player
         self.defaults = defaults
         selectedID = defaults.string(forKey: selectionKey)
@@ -63,6 +69,7 @@ final class LibraryController: ObservableObject {
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
+        formats.onSelection = { [weak self] format in self?.requestFormat(format) }
     }
 
     deinit {
@@ -165,6 +172,7 @@ final class LibraryController: ObservableObject {
     func command(_ command: PlaybackCommand) {
         if isLocal { localPlayer.handle(command); return }
         guard phase == .connected else { return }
+        if command == .eject && confirmedFormat == nil { return }
         send(.command(command))
     }
 
@@ -202,6 +210,9 @@ final class LibraryController: ObservableObject {
         let security = SessionSecurity(identity: identity, name: UIDevice.current.name, controller: true)
         self.security = security
         serverHello = nil
+        confirmedFormat = nil
+        pendingFormatRequest = nil
+        waitingFormat = nil
         pairingCode = nil
         needsCodeConfirmation = false
         waitingApproval = nil
@@ -246,14 +257,15 @@ final class LibraryController: ObservableObject {
             pairingCode = security.code
             phase = .pairing
             needsCodeConfirmation = selectedID.flatMap { pins[$0] } == nil
-            send(.ready(needsConfirmation: needsCodeConfirmation))
+            send(.ready(needsConfirmation: needsCodeConfirmation, format: formats.active))
         case .encrypted(let sequence, let box):
             switch try security.open(sequence: sequence, box: box) {
-            case .approved(let state):
+            case .approved(let state, let format):
                 guard phase == .pairing, waitingApproval == nil, serverHello != nil else {
                     throw ConnectionFailure.invalidMessage
                 }
                 waitingApproval = state
+                waitingFormat = format
                 completePairingIfReady()
             case .state(let state):
                 if phase == .pairing, waitingApproval != nil {
@@ -261,6 +273,18 @@ final class LibraryController: ObservableObject {
                 } else {
                     guard phase == .connected else { throw ConnectionFailure.invalidMessage }
                     remotePlayback = state
+                }
+            case .formatState(let format, let requestID):
+                if phase == .pairing && waitingApproval != nil {
+                    waitingFormat = format
+                    break
+                }
+                guard phase == .connected else { throw ConnectionFailure.invalidMessage }
+                confirmedFormat = format
+                if let requestID = requestID {
+                    if requestID == pendingFormatRequest { pendingFormatRequest = nil }
+                } else if pendingFormatRequest == nil {
+                    formats.select(format, notify: false)
                 }
             case .denied:
                 guard phase == .pairing else { throw ConnectionFailure.invalidMessage }
@@ -291,10 +315,22 @@ final class LibraryController: ObservableObject {
         remotePlayback = state
         phase = .connected
         pairingCode = nil
+        confirmedFormat = waitingFormat
+        waitingFormat = nil
+        if confirmedFormat != nil && confirmedFormat != formats.active {
+            requestFormat(formats.active)
+        }
         if let album = queuedAlbum {
             queuedAlbum = nil
             sendAlbum(album.id, track: album.track)
         }
+    }
+
+    private func requestFormat(_ format: MediaFormat) {
+        guard phase == .connected, confirmedFormat != nil else { return }
+        let request = UUID()
+        pendingFormatRequest = request
+        if !send(.setFormat(format, requestID: request)) { pendingFormatRequest = nil }
     }
 
     private func sendAlbum(_ id: String, track: String?) {
@@ -338,6 +374,9 @@ final class LibraryController: ObservableObject {
         peer = nil
         security = nil
         serverHello = nil
+        confirmedFormat = nil
+        pendingFormatRequest = nil
+        waitingFormat = nil
         pairingCode = nil
         needsCodeConfirmation = false
         waitingApproval = nil

@@ -40,6 +40,7 @@ enum PrototypeChecks {
         }
         try require(trackCount == 15, "Expected fifteen tracks")
         try checkShelf(Array(catalog.albums.prefix(3)))
+        try checkFormats()
 
         // Exercise the actual key agreement and encrypted Codable messages without
         // requiring simulator, Bonjour, audio output, or a device Keychain.
@@ -78,10 +79,22 @@ enum PrototypeChecks {
         let state = PlaybackState(albumID: "afterglow", trackID: "afterglow-1", phase: .playing,
                                   elapsed: 3, duration: 16)
         guard case .encrypted(let replySequence, let replyBox) = try turntable.seal(.approved(state)),
-              case .approved(let decoded) = try controller.open(sequence: replySequence, box: replyBox) else {
+              case .approved(let decoded, _) = try controller.open(sequence: replySequence, box: replyBox) else {
             throw CheckError.failure("Invalid state reply")
         }
         try require(decoded == state, "Playback state changed in transit")
+
+        let requestID = UUID()
+        guard case .encrypted(let formatSequence, let formatBox) = try controller.seal(.setFormat(.cassette, requestID: requestID)),
+              case .setFormat(let format, let receivedID) = try turntable.open(sequence: formatSequence, box: formatBox) else {
+            throw CheckError.failure("Invalid format request")
+        }
+        try require(format == .cassette && receivedID == requestID, "Format request changed in transit")
+        guard case .encrypted(let ackSequence, let ackBox) = try turntable.seal(.formatState(.cassette, requestID: requestID)),
+              case .formatState(let confirmed, let confirmedID) = try controller.open(sequence: ackSequence, box: ackBox) else {
+            throw CheckError.failure("Invalid format confirmation")
+        }
+        try require(confirmed == .cassette && confirmedID == requestID, "Format confirmation changed in transit")
 
         let reconnectPhone = SessionSecurity(identity: phone, name: "iPhone", controller: true)
         let reconnectPad = SessionSecurity(identity: pad, name: "iPad", controller: false)
@@ -93,7 +106,47 @@ enum PrototypeChecks {
             throw CheckError.failure("An old session packet was accepted")
         } catch is CheckError { throw CheckError.failure("An old session packet was accepted") }
         catch {}
-        print("PASS: catalog and audio resources, shelf order and focus persistence, catalog reconciliation, matching session codes, authenticated commands and state, tamper/replay rejection, fresh reconnect keys.")
+        print("PASS: catalog and audio resources, shelf order and focus persistence, catalog reconciliation, matching session codes, authenticated commands and state, tamper/replay rejection, fresh reconnect keys, format persistence and encrypted format synchronization.")
+    }
+
+    private enum LegacyMessage: Codable {
+        case ready(needsConfirmation: Bool)
+        case approved(PlaybackState)
+    }
+
+    private static func checkFormats() throws {
+        let suite = "SonaviaFormatCheck.\(UUID().uuidString)"
+        guard let defaults = UserDefaults(suiteName: suite) else {
+            throw CheckError.failure("Could not create format test preferences")
+        }
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = FormatSelectionStore(defaults: defaults)
+        try require(store.selected == nil && store.active == .vinyl, "First use should show the picker")
+        store.select(.cassette)
+        try require(FormatSelectionStore(defaults: defaults).selected == .cassette, "Format choice was not persisted")
+        store.select(.cd, notify: false)
+        try require(FormatSelectionStore(defaults: defaults).selected == .cd, "Remote choice was not persisted")
+
+        // Old peers ignore optional capability fields and keep their existing playback flow.
+        let legacyReady = try JSONEncoder().encode(LegacyMessage.ready(needsConfirmation: true))
+        guard case .ready(true, nil) = try JSONDecoder().decode(SecureMessage.self, from: legacyReady) else {
+            throw CheckError.failure("Legacy ready message is incompatible")
+        }
+        let newerReady = try JSONEncoder().encode(SecureMessage.ready(needsConfirmation: true, format: .cd))
+        guard case .ready(true) = try JSONDecoder().decode(LegacyMessage.self, from: newerReady) else {
+            throw CheckError.failure("New ready message is incompatible with legacy peers")
+        }
+        let state = PlaybackState()
+        let legacyApproval = try JSONEncoder().encode(LegacyMessage.approved(state))
+        guard case .approved(let oldState, nil) = try JSONDecoder().decode(SecureMessage.self, from: legacyApproval) else {
+            throw CheckError.failure("Legacy approval is incompatible")
+        }
+        try require(oldState == state, "Legacy approval state changed")
+        let newApproval = try JSONEncoder().encode(SecureMessage.approved(state, format: .vinyl))
+        guard case .approved(let decoded) = try JSONDecoder().decode(LegacyMessage.self, from: newApproval) else {
+            throw CheckError.failure("New approval is incompatible with legacy peers")
+        }
+        try require(decoded == state, "New approval state changed")
     }
 
     private static func checkShelf(_ albums: [Album]) throws {

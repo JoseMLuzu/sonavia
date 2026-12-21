@@ -55,11 +55,13 @@ struct SessionHello: Codable {
 }
 
 enum SecureMessage: Codable {
-    case ready(needsConfirmation: Bool)
-    case approved(PlaybackState)
+    case ready(needsConfirmation: Bool, format: MediaFormat? = nil)
+    case approved(PlaybackState, format: MediaFormat? = nil)
     case denied
     case command(PlaybackCommand)
     case state(PlaybackState)
+    case setFormat(MediaFormat, requestID: UUID)
+    case formatState(MediaFormat, requestID: UUID?)
     case ping
 }
 
