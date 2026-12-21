@@ -13,7 +13,6 @@ final class LocalAudioPlayer: NSObject, RecordPlayer, AVAudioPlayerDelegate {
     private var player: AVAudioPlayer?
     private var album: Album?
     private var trackIndex = 0
-    private var pendingLoad: DispatchWorkItem?
     private var loadGeneration = UUID()
     private var timer: Timer?
     private var interruptionObserver: NSObjectProtocol?
@@ -41,7 +40,6 @@ final class LocalAudioPlayer: NSObject, RecordPlayer, AVAudioPlayerDelegate {
 
     deinit {
         timer?.invalidate()
-        pendingLoad?.cancel()
         if let observer = interruptionObserver { NotificationCenter.default.removeObserver(observer) }
     }
 
@@ -51,28 +49,27 @@ final class LocalAudioPlayer: NSObject, RecordPlayer, AVAudioPlayerDelegate {
         switch command {
         case .playAlbum(let id):
             guard let selected = catalog.album(id: id), !selected.tracks.isEmpty else {
-                state.error = "This record is unavailable on the turntable."
+                state.error = "This album is unavailable on this device."
                 return
             }
             album = selected
-            loadTrack(index: 0, animate: true)
+            loadTrack(index: 0)
         case .playTrack(let id, let track):
             guard let selected = catalog.album(id: id),
                   let index = selected.tracks.firstIndex(where: { $0.id == track }) else {
-                state.error = "This track is unavailable on the turntable."
+                state.error = "This track is unavailable on this device."
                 return
             }
-            let changingAlbum = album?.id != id
             album = selected
-            loadTrack(index: index, animate: changingAlbum)
+            loadTrack(index: index)
         case .play:
             if state.phase == .finished, album != nil {
-                loadTrack(index: 0, animate: false)
+                loadTrack(index: 0)
             } else if state.phase == .paused {
                 if let player = player {
                     start(player)
                 } else if album != nil {
-                    loadTrack(index: trackIndex, animate: false)
+                    loadTrack(index: trackIndex)
                 }
             }
         case .pause:
@@ -85,15 +82,22 @@ final class LocalAudioPlayer: NSObject, RecordPlayer, AVAudioPlayerDelegate {
                 state.phase = .paused
             }
         case .previous:
-            loadTrack(index: max(0, trackIndex - 1), animate: false)
+            loadTrack(index: max(0, trackIndex - 1))
         case .seek(let seconds):
             guard seconds.isFinite, let player = player,
                   state.phase == .playing || state.phase == .paused else { return }
             player.currentTime = min(max(0, seconds), max(0, player.duration - 0.01))
             state.elapsed = player.currentTime
+        case .eject:
+            invalidateLoad()
+            player?.stop()
+            player = nil
+            album = nil
+            trackIndex = 0
+            state = PlaybackState()
         case .next:
             if let album = album, trackIndex + 1 < album.tracks.count {
-                loadTrack(index: trackIndex + 1, animate: false)
+                loadTrack(index: trackIndex + 1)
             } else if album != nil {
                 finishAlbum()
             }
@@ -101,12 +105,10 @@ final class LocalAudioPlayer: NSObject, RecordPlayer, AVAudioPlayerDelegate {
     }
 
     private func invalidateLoad() {
-        pendingLoad?.cancel()
-        pendingLoad = nil
         loadGeneration = UUID()
     }
 
-    private func loadTrack(index: Int, animate: Bool) {
+    private func loadTrack(index: Int) {
         guard let album = album, album.tracks.indices.contains(index) else { return }
         invalidateLoad()
         player?.stop()
@@ -117,7 +119,6 @@ final class LocalAudioPlayer: NSObject, RecordPlayer, AVAudioPlayerDelegate {
                               elapsed: 0, duration: track.duration)
         let generation = loadGeneration
         let url = catalog.resource(named: track.audioFile)
-        let cue = DispatchTime.now() + (animate ? 0.65 : 0.08)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let audio = url.flatMap { try? AVAudioPlayer(contentsOf: $0) }
             let ready = audio?.prepareToPlay() == true
@@ -128,16 +129,10 @@ final class LocalAudioPlayer: NSObject, RecordPlayer, AVAudioPlayerDelegate {
                     self.state.error = "Could not load this track. Tap Play to retry."
                     return
                 }
-                let work = DispatchWorkItem { [weak self] in
-                    guard let self = self, self.loadGeneration == generation else { return }
-                    self.pendingLoad = nil
-                    audio.delegate = self
-                    self.player = audio
-                    self.state.duration = audio.duration
-                    self.start(audio)
-                }
-                self.pendingLoad = work
-                DispatchQueue.main.asyncAfter(deadline: cue, execute: work)
+                audio.delegate = self
+                self.player = audio
+                self.state.duration = audio.duration
+                self.start(audio)
             }
         }
     }

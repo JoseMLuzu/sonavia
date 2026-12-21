@@ -21,4 +21,5 @@ enum PlaybackCommand: Codable, Equatable {
     case previous
     case seek(TimeInterval)
     case next
+    case eject
 }
