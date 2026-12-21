@@ -30,9 +30,7 @@ private struct TurntableRoot: View {
     }
 
     var body: some View {
-        PadPlayerView(catalog: catalog, host: host)
-            .environmentObject(formats)
-            .preferredColorScheme(.dark)
+        FormatGate(formats: formats, catalog: catalog) { PadPlayerView(catalog: catalog, host: host) }
             .task {
                 host.start()
                 UIApplication.shared.isIdleTimerDisabled = true
@@ -59,9 +57,7 @@ private struct LibraryRoot: View {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        LibraryView(catalog: catalog, controller: controller)
-            .environmentObject(formats)
-            .preferredColorScheme(.dark)
+        FormatGate(formats: formats, catalog: catalog) { LibraryView(catalog: catalog, controller: controller) }
             .task { if !controller.isLocal { controller.start() } }
             .onChange(of: scenePhase) { phase in
                 if phase == .active && !controller.isLocal { controller.start() }

@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		E123456789ABCDEF00000005 /* FormatPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = E123456789ABCDEF00000006 /* FormatPicker.swift */; };
+		E123456789ABCDEF00000003 /* MediaObjects.swift in Sources */ = {isa = PBXBuildFile; fileRef = E123456789ABCDEF00000004 /* MediaObjects.swift */; };
 		E123456789ABCDEF00000001 /* MediaFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = E123456789ABCDEF00000002 /* MediaFormat.swift */; };
 		D123456789ABCDEF00000005 /* PadLibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D123456789ABCDEF00000006 /* PadLibraryView.swift */; };
 		D123456789ABCDEF00000003 /* RecordShelf.swift in Sources */ = {isa = PBXBuildFile; fileRef = D123456789ABCDEF00000004 /* RecordShelf.swift */; };
@@ -28,6 +30,8 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		E123456789ABCDEF00000006 /* FormatPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormatPicker.swift; sourceTree = "<group>"; };
+		E123456789ABCDEF00000004 /* MediaObjects.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaObjects.swift; sourceTree = "<group>"; };
 		E123456789ABCDEF00000002 /* MediaFormat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaFormat.swift; sourceTree = "<group>"; };
 		D123456789ABCDEF00000006 /* PadLibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadLibraryView.swift; sourceTree = "<group>"; };
 		D123456789ABCDEF00000004 /* RecordShelf.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordShelf.swift; sourceTree = "<group>"; };
@@ -130,6 +134,8 @@
 		B65F7FA3D717F6191CA44FE0 /* Shared */ = {
 			isa = PBXGroup;
 			children = (
+				E123456789ABCDEF00000006 /* FormatPicker.swift */,
+				E123456789ABCDEF00000004 /* MediaObjects.swift */,
 				FECE6692E9695F19F5BEBF73 /* Design.swift */,
 			);
 			path = Shared;
@@ -254,6 +260,8 @@
 				D123456789ABCDEF00000003 /* RecordShelf.swift in Sources */,
 				4A77ACC8D2616B4453EC50F7 /* Design.swift in Sources */,
 				5BF45AD464237BEAFD9F2455 /* TurntableView.swift in Sources */,
+				E123456789ABCDEF00000005 /* FormatPicker.swift in Sources */,
+				E123456789ABCDEF00000003 /* MediaObjects.swift in Sources */,
 				E123456789ABCDEF00000001 /* MediaFormat.swift in Sources */,
 				D123456789ABCDEF00000005 /* PadLibraryView.swift in Sources */,
 				648B4244B8473E3F6A367B11 /* Album.swift in Sources */,
