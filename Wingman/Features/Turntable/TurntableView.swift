@@ -40,10 +40,25 @@ struct ImmersivePlayer<Destination: View>: View {
     var showsMechanism = true
     @ViewBuilder let destination: () -> Destination
     @Environment(\.dynamicTypeSize) private var textSize
+    @AppStorage("sonavia.cdEquipment.v1") private var cdEquipment: CDEquipment = .vertical
 
     private var album: Album? { state.albumID.flatMap { catalog.album(id: $0) } }
 
     var body: some View {
+        Group {
+            if format == .cd && showsMechanism && cdEquipment == .vertical {
+                VerticalCDPlayer(catalog: catalog, state: state, enabled: enabled, canEject: canEject, send: send) {
+                    header
+                }
+            } else {
+                standardLayout
+            }
+        }
+        .foregroundColor(Color(white: 0.94))
+        .background { PadAtmosphere(album: album, catalog: catalog) }
+    }
+
+    private var standardLayout: some View {
         GeometryReader { proxy in
             let width = proxy.size.width
             let height = proxy.size.height
@@ -82,8 +97,6 @@ struct ImmersivePlayer<Destination: View>: View {
                 }
             }
         }
-        .foregroundColor(Color(white: 0.94))
-        .background { PadAtmosphere(album: album, catalog: catalog) }
     }
 
     private var header: some View {
@@ -95,6 +108,32 @@ struct ImmersivePlayer<Destination: View>: View {
             .buttonStyle(.plain)
             .accessibilityLabel(backAccessibilityLabel)
             Spacer()
+            if format == .cd && showsMechanism {
+                Menu {
+                    ForEach(CDEquipment.allCases) { equipment in
+                        Button {
+                            cdEquipment = equipment
+                        } label: {
+                            if cdEquipment == equipment {
+                                Label(equipment.title, systemImage: "checkmark")
+                            } else {
+                                Text(equipment.title)
+                            }
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 8) {
+                        Text(cdEquipment.title).font(.subheadline)
+                        Image(systemName: "chevron.down").font(.caption)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .overlay(Capsule().strokeBorder(.white.opacity(0.30)))
+                    .frame(minHeight: 44)
+                }
+                .accessibilityLabel("CD equipment")
+                .accessibilityValue(cdEquipment.title)
+            }
             destination()
         }
         .padding(.top, 26)

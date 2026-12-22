@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		E123456789ABCDEF00000009 /* VerticalCDPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = E123456789ABCDEF0000000A /* VerticalCDPlayer.swift */; };
 		E123456789ABCDEF00000007 /* MediaMechanisms.swift in Sources */ = {isa = PBXBuildFile; fileRef = E123456789ABCDEF00000008 /* MediaMechanisms.swift */; };
 		E123456789ABCDEF00000005 /* FormatPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = E123456789ABCDEF00000006 /* FormatPicker.swift */; };
 		E123456789ABCDEF00000003 /* MediaObjects.swift in Sources */ = {isa = PBXBuildFile; fileRef = E123456789ABCDEF00000004 /* MediaObjects.swift */; };
@@ -31,6 +32,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		E123456789ABCDEF0000000A /* VerticalCDPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VerticalCDPlayer.swift; sourceTree = "<group>"; };
 		E123456789ABCDEF00000008 /* MediaMechanisms.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaMechanisms.swift; sourceTree = "<group>"; };
 		E123456789ABCDEF00000006 /* FormatPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormatPicker.swift; sourceTree = "<group>"; };
 		E123456789ABCDEF00000004 /* MediaObjects.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaObjects.swift; sourceTree = "<group>"; };
@@ -110,6 +112,7 @@
 			isa = PBXGroup;
 			children = (
 				E123456789ABCDEF00000008 /* MediaMechanisms.swift */,
+				E123456789ABCDEF0000000A /* VerticalCDPlayer.swift */,
 				432EE8E61A0FCFC9A98370FC /* TurntableView.swift */,
 				D123456789ABCDEF00000006 /* PadLibraryView.swift */,
 			);
@@ -264,6 +267,7 @@
 				4A77ACC8D2616B4453EC50F7 /* Design.swift in Sources */,
 				5BF45AD464237BEAFD9F2455 /* TurntableView.swift in Sources */,
 				E123456789ABCDEF00000007 /* MediaMechanisms.swift in Sources */,
+				E123456789ABCDEF00000009 /* VerticalCDPlayer.swift in Sources */,
 				E123456789ABCDEF00000005 /* FormatPicker.swift in Sources */,
 				E123456789ABCDEF00000003 /* MediaObjects.swift in Sources */,
 				E123456789ABCDEF00000001 /* MediaFormat.swift in Sources */,
