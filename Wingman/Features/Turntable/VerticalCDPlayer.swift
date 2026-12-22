@@ -35,7 +35,7 @@ struct VerticalCDPlayer<Header: View>: View {
                 ZStack(alignment: .top) {
                     HStack(spacing: 0) {
                         VerticalMagazine(catalog: catalog, state: state, enabled: enabled,
-                                         canEject: canEject, send: send, capacity: 4, showcase: showcase)
+                                         canEject: canEject, send: send, landscape: true, showcase: showcase)
                             .frame(width: width * 0.45)
                         stagePanel(width: width * 0.48, height: height)
                     }
@@ -320,7 +320,8 @@ private struct VerticalMagazine: View {
     @State private var transferAngle = 82.0
     @State private var motionTask: Task<Void, Never>?
 
-    var capacity = 6
+    private let capacity = 6
+    var landscape = false
     var showcase = false
     private var pageCount: Int { max(1, (catalog.albums.count + capacity - 1) / capacity) }
     private var visibleAlbums: [Album] {
@@ -330,9 +331,9 @@ private struct VerticalMagazine: View {
     var body: some View {
         GeometryReader { geo in
             let showControls = !showcase && (pageCount > 1 || (state.albumID != nil && canEject))
-            let rackHeight = max(240, geo.size.height - (showControls ? (capacity == 4 ? 65 : 51) : 20))
-            let rackWidth = min(geo.size.width * 0.92, rackHeight * (capacity == 4 ? 0.391 : 0.267))
-            VStack(spacing: capacity == 4 ? 12 : 3) {
+            let rackHeight = max(240, geo.size.height - (showControls ? (landscape ? 60 : 51) : 20))
+            let rackWidth = min(geo.size.width * 0.92, rackHeight * 0.267)
+            VStack(spacing: landscape ? 10 : 3) {
                 magazine(width: rackWidth, height: rackHeight)
                     .frame(width: rackWidth, height: rackHeight)
                     .shadow(color: .black.opacity(0.80), radius: 16, y: 13)
@@ -342,7 +343,7 @@ private struct VerticalMagazine: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding(.vertical, capacity == 4 ? 24 : 0)
+        .padding(.vertical, landscape ? 20 : 0)
         .onAppear {
             if scene == .active { cue.attach(owner) }
             follow(state.albumID)
