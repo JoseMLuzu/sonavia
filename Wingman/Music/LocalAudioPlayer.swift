@@ -13,12 +13,13 @@ final class LocalAudioPlayer: NSObject, RecordPlayer, AVAudioPlayerDelegate {
     private var player: AVAudioPlayer?
     private var album: Album?
     private var trackIndex = 0
+    private var queue = AlbumQueue()
     private var loadGeneration = UUID()
     private var timer: Timer?
     private var interruptionObserver: NSObjectProtocol?
     private var resumeAfterInterruption = false
 
-    private(set) var state = PlaybackState() {
+    private(set) var state = PlaybackState(shuffleEnabled: false, repeatMode: .off) {
         didSet { if state != oldValue { onState?(state) } }
     }
     var onState: ((PlaybackState) -> Void)?
@@ -53,7 +54,8 @@ final class LocalAudioPlayer: NSObject, RecordPlayer, AVAudioPlayerDelegate {
                 return
             }
             album = selected
-            loadTrack(index: 0)
+            queue.configure(count: selected.tracks.count, shuffled: state.shuffleEnabled == true)
+            if let index = queue.current { loadTrack(index: index) }
         case .playTrack(let id, let track):
             guard let selected = catalog.album(id: id),
                   let index = selected.tracks.firstIndex(where: { $0.id == track }) else {
@@ -61,10 +63,11 @@ final class LocalAudioPlayer: NSObject, RecordPlayer, AVAudioPlayerDelegate {
                 return
             }
             album = selected
+            queue.configure(count: selected.tracks.count, startingAt: index, shuffled: state.shuffleEnabled == true)
             loadTrack(index: index)
         case .play:
-            if state.phase == .finished, album != nil {
-                loadTrack(index: 0)
+            if state.phase == .finished, let index = queue.restart() {
+                loadTrack(index: index)
             } else if state.phase == .paused {
                 if let player = player {
                     start(player)
@@ -82,7 +85,7 @@ final class LocalAudioPlayer: NSObject, RecordPlayer, AVAudioPlayerDelegate {
                 state.phase = .paused
             }
         case .previous:
-            loadTrack(index: max(0, trackIndex - 1))
+            if let index = queue.previous() { loadTrack(index: index) }
         case .seek(let seconds):
             guard seconds.isFinite, let player = player,
                   state.phase == .playing || state.phase == .paused else { return }
@@ -94,13 +97,26 @@ final class LocalAudioPlayer: NSObject, RecordPlayer, AVAudioPlayerDelegate {
             player = nil
             album = nil
             trackIndex = 0
-            state = PlaybackState()
+            queue = AlbumQueue()
+            state = PlaybackState(shuffleEnabled: state.shuffleEnabled, repeatMode: state.repeatMode)
         case .next:
-            if let album = album, trackIndex + 1 < album.tracks.count {
-                loadTrack(index: trackIndex + 1)
-            } else if album != nil {
-                finishAlbum()
+            advance()
+        case .setShuffle(let enabled):
+            guard state.shuffleEnabled != enabled else { return }
+            state.shuffleEnabled = enabled
+            if let album = album {
+                queue.configure(count: album.tracks.count, startingAt: trackIndex, shuffled: enabled)
             }
+        case .setRepeat(let mode):
+            state.repeatMode = mode
+        }
+    }
+
+    private func advance() {
+        if let index = queue.advance(repeatsAlbum: state.repeatMode == .album) {
+            loadTrack(index: index)
+        } else if album != nil {
+            finishAlbum()
         }
     }
 
@@ -116,7 +132,8 @@ final class LocalAudioPlayer: NSObject, RecordPlayer, AVAudioPlayerDelegate {
         trackIndex = index
         let track = album.tracks[index]
         state = PlaybackState(albumID: album.id, trackID: track.id, phase: .loading,
-                              elapsed: 0, duration: track.duration)
+                              elapsed: 0, duration: track.duration,
+                              shuffleEnabled: state.shuffleEnabled, repeatMode: state.repeatMode)
         let generation = loadGeneration
         let url = catalog.resource(named: track.audioFile)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -166,8 +183,10 @@ final class LocalAudioPlayer: NSObject, RecordPlayer, AVAudioPlayerDelegate {
 
     func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
         guard player === self.player else { return }
-        if flag { handle(.next) }
-        else {
+        if flag {
+            if state.repeatMode == .track { loadTrack(index: trackIndex) }
+            else { advance() }
+        } else {
             self.player = nil
             state.phase = .paused
             state.error = "The audio stopped unexpectedly."

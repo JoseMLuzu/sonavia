@@ -41,6 +41,7 @@ enum PrototypeChecks {
         try require(trackCount == 15, "Expected fifteen tracks")
         try checkShelf(Array(catalog.albums.prefix(3)))
         try checkFormats()
+        try checkQueue()
 
         // Exercise the actual key agreement and encrypted Codable messages without
         // requiring simulator, Bonjour, audio output, or a device Keychain.
@@ -77,7 +78,7 @@ enum PrototypeChecks {
         catch {}
 
         let state = PlaybackState(albumID: "afterglow", trackID: "afterglow-1", phase: .playing,
-                                  elapsed: 3, duration: 16)
+                                  elapsed: 3, duration: 16, shuffleEnabled: true, repeatMode: .track)
         guard case .encrypted(let replySequence, let replyBox) = try turntable.seal(.approved(state)),
               case .approved(let decoded, _) = try controller.open(sequence: replySequence, box: replyBox) else {
             throw CheckError.failure("Invalid state reply")
@@ -96,6 +97,15 @@ enum PrototypeChecks {
         }
         try require(confirmed == .cassette && confirmedID == requestID, "Format confirmation changed in transit")
 
+        guard case .encrypted(let shuffleSequence, let shuffleBox) = try controller.seal(.command(.setShuffle(true))),
+              case .command(.setShuffle(true)) = try turntable.open(sequence: shuffleSequence, box: shuffleBox) else {
+            throw CheckError.failure("Invalid shuffle command")
+        }
+        guard case .encrypted(let repeatSequence, let repeatBox) = try controller.seal(.command(.setRepeat(.track))),
+              case .command(.setRepeat(.track)) = try turntable.open(sequence: repeatSequence, box: repeatBox) else {
+            throw CheckError.failure("Invalid repeat command")
+        }
+
         let reconnectPhone = SessionSecurity(identity: phone, name: "iPhone", controller: true)
         let reconnectPad = SessionSecurity(identity: pad, name: "iPad", controller: false)
         try reconnectPhone.establish(with: reconnectPad.hello)
@@ -106,7 +116,24 @@ enum PrototypeChecks {
             throw CheckError.failure("An old session packet was accepted")
         } catch is CheckError { throw CheckError.failure("An old session packet was accepted") }
         catch {}
-        print("PASS: catalog and audio resources, shelf order and focus persistence, catalog reconciliation, matching session codes, authenticated commands and state, tamper/replay rejection, fresh reconnect keys, format persistence and encrypted format synchronization.")
+        print("PASS: album shuffle and repeat order, catalog and audio resources, shelf order and focus persistence, catalog reconciliation, matching session codes, authenticated commands and state, tamper/replay rejection, fresh reconnect keys, format persistence and encrypted format synchronization.")
+    }
+
+    private static func checkQueue() throws {
+        var queue = AlbumQueue()
+        queue.configure(count: 3, startingAt: 1, shuffled: false)
+        try require(queue.current == 1, "Direct track selection changed")
+        try require(queue.advance(repeatsAlbum: false) == 2, "Next track out of order")
+        try require(queue.advance(repeatsAlbum: false) == nil, "Album failed to end")
+        try require(queue.advance(repeatsAlbum: true) == 0, "Repeat album failed to wrap")
+        queue.configure(count: 5, startingAt: 3, shuffled: true)
+        try require(queue.current == 3, "Shuffle interrupted the current track")
+        try require(Set(queue.order) == Set(0..<5), "Shuffle lost or duplicated tracks")
+        let second = queue.advance(repeatsAlbum: false)
+        try require(second != nil && second != 3, "Shuffled queue did not advance")
+        try require(queue.previous() == 3, "Previous track did not follow shuffled order")
+        queue.configure(count: 0, shuffled: true)
+        try require(queue.current == nil && queue.advance(repeatsAlbum: true) == nil, "Empty queue advanced")
     }
 
     private enum LegacyMessage: Codable {

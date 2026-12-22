@@ -173,6 +173,8 @@ final class LibraryController: ObservableObject {
         if isLocal { localPlayer.handle(command); return }
         guard phase == .connected else { return }
         if command == .eject && confirmedFormat == nil { return }
+        if case .setShuffle = command, remotePlayback.shuffleEnabled == nil { return }
+        if case .setRepeat = command, remotePlayback.repeatMode == nil { return }
         send(.command(command))
     }
 
