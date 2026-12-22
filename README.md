@@ -30,6 +30,8 @@ Choose **Vinyl**, **Cassette**, or **CD** on first launch. The format selector i
 
 On iPhone, tap **Player** to open the immersive player and use the music-note button to switch to the standard player. On iPad, tap **Turntable**, **Tape deck**, or **CD player** to open the active mechanism. Cassette hubs and CD artwork move with actual playback, and the deck buttons control the audio. Eject stops playback and clears the current virtual media. The CD lid can be opened and closed while listening. Cassette sides are virtual groups of tracks.
 
+In CD mode, the equipment menu switches between **Vertical** and **Top-loading** and remembers the choice on each device. The vertical magazine shows six selectable discs at a time. Browse the previous or next magazine to reach the rest of the catalog. The carriage retracts, moves to the selected slot and engages its spindle. Selecting a disc on a different magazine from the library or remote controller animates its insertion. Playback starts as soon as the audio is ready. The shuffle and repeat controls operate on the current album, and the repeat control cycles between off, album and track.
+
 When the iPhone controls an approved iPad, the device indicator shows the receiver's confirmed format. Format requests use the existing encrypted connection. Older builds can still receive playback commands, with format synchronization and remote eject available when both devices have updated.
 
 ## Your personal shelf
@@ -89,6 +91,6 @@ xcrun swiftc -swift-version 5 \
 /tmp/wingman-checks /path/to/Wingman.app
 ```
 
-These checks cover audio decoding, shelf order and last browsed record persistence, catalog reconciliation, format persistence, encrypted format requests and confirmations, legacy handshake decoding, matching confirmation codes, command/state round trips, tampering, replay rejection and fresh connection keys. Complete the physical-device checklist above to verify discovery, permission prompts, live playback, UI behavior, approval and reconnection.
+These checks cover audio decoding, shelf order and last browsed record persistence, album queue order, catalog reconciliation, format persistence, encrypted format requests and confirmations, legacy handshake decoding, matching confirmation codes, command/state round trips, tampering, replay rejection and fresh connection keys. Complete the physical-device checklist above to verify discovery, permission prompts, live playback, UI behavior, approval and reconnection.
 
 The satin gallery was built with Xcode 27.2 for iOS 16.2 or later. Simulator UI checks covered pinning, removing, reordering, restoring after launch, searching by song, pinching to change density, jumping through the alphabetical index, and returning from a record to the same list position. Paired iPhone and iPad simulators played the selected second track, paused, reconnected after the remote relaunched, and resumed. The signed app launched on an iPhone 15 and iPad Air (5th generation). Physical playback and reconnection still need a manual check because the iPhone's free-profile app limit prevented installing the UI test runner. Xcode 14.2 itself was not available for testing.
