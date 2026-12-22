@@ -274,3 +274,34 @@ final class LocalAudioPlayer: NSObject, RecordPlayer, AVAudioPlayerDelegate {
         }
     }
 }
+
+/// RMS envelope of the bundled track. Read in chunks off the playback thread.
+enum TrackEnvelope {
+    static func read(_ url: URL, bins: Int = 128) async -> [Double] {
+        let work = Task.detached(priority: .utility) { () -> [Double] in
+            guard let file = try? AVAudioFile(forReading: url), file.length > 0,
+                  let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 8192)
+            else { return [] }
+            let length = file.length
+            var energy = [Double](repeating: 0, count: bins)
+            var counts = [Int](repeating: 0, count: bins)
+            while file.framePosition < length {
+                let offset = file.framePosition
+                guard !Task.isCancelled, (try? file.read(into: buffer)) != nil,
+                      buffer.frameLength > 0, let channels = buffer.floatChannelData else { return [] }
+                for frame in stride(from: 0, to: Int(buffer.frameLength), by: 8) {
+                    let index = min(bins - 1, Int((offset + Int64(frame)) * Int64(bins) / length))
+                    for channel in 0..<Int(buffer.format.channelCount) {
+                        let value = Double(channels[channel][frame])
+                        energy[index] += value * value
+                    }
+                    counts[index] += 1
+                }
+            }
+            let rms = zip(energy, counts).map { sqrt($0 / Double(max(1, $1))) }
+            let peak = max(0.00001, rms.max() ?? 0)
+            return rms.map { $0 / peak }
+        }
+        return await withTaskCancellationHandler(operation: { await work.value }, onCancel: { work.cancel() })
+    }
+}

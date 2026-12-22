@@ -215,6 +215,7 @@ struct PadTrackSlider: View {
     let state: PlaybackState
     let inline: Bool
     let send: (PlaybackCommand) -> Void
+    var waveform: [Double] = []
     @State private var scrub: Double?
 
     var body: some View {
@@ -255,15 +256,33 @@ struct PadTrackSlider: View {
             let travel = max(1, geo.size.width - knobSize)
             let fraction = min(1, max(0, (scrub ?? state.elapsed) / duration))
             ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(0.20))
-                    .frame(height: 3)
-                    .padding(.horizontal, knobSize / 2)
-                Capsule().fill(.white.opacity(0.93))
-                    .frame(width: travel * fraction, height: 3)
-                    .offset(x: knobSize / 2)
-                Circle().fill(.white)
-                    .frame(width: knobSize, height: knobSize)
-                    .offset(x: travel * fraction)
+                if !waveform.isEmpty {
+                    Canvas { context, size in
+                        let spacing = travel / CGFloat(waveform.count)
+                        for (index, sample) in waveform.enumerated() {
+                            let x = knobSize / 2 + spacing * (CGFloat(index) + 0.5)
+                            let h = max(3, sample * size.height * 0.84)
+                            let rect = CGRect(x: x - spacing * 0.32, y: (size.height - h) / 2,
+                                              width: spacing * 0.64, height: h)
+                            let played = x <= knobSize / 2 + travel * fraction
+                            context.fill(Path(roundedRect: rect, cornerRadius: 2),
+                                         with: .color(.white.opacity(played ? 0.96 : 0.32)))
+                        }
+                    }
+                    Capsule().fill(.white).frame(width: 3, height: 40)
+                        .shadow(color: .black, radius: 2)
+                        .offset(x: travel * fraction + knobSize / 2 - 1.5)
+                } else {
+                    Capsule().fill(.white.opacity(0.20))
+                        .frame(height: 3)
+                        .padding(.horizontal, knobSize / 2)
+                    Capsule().fill(.white.opacity(0.93))
+                        .frame(width: travel * fraction, height: 3)
+                        .offset(x: knobSize / 2)
+                    Circle().fill(.white)
+                        .frame(width: knobSize, height: knobSize)
+                        .offset(x: travel * fraction)
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .contentShape(Rectangle())
