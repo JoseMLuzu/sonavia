@@ -254,6 +254,8 @@ private struct VerticalMagazine: View {
     @State private var carriageRow = 0.0
     @State private var extensionAmount = 0.0
     @State private var seatedAlbumID: String?
+    @State private var lift = 1.0
+    @State private var retractedAt = 0.0
     @State private var transferAlbumID: String?
     @State private var transferRow = -0.5
     @State private var transferAcross = 1.0
@@ -369,7 +371,7 @@ private struct VerticalMagazine: View {
 
             if let transferAlbum = transferAlbumID.flatMap({ catalog.album(id: $0) }) {
                 ChangerDisc(album: transferAlbum, catalog: catalog, playing: false)
-                    .frame(width: discSize, height: discSize)
+                    .frame(width: discSize * 0.94, height: discSize * 0.94)
                     .rotation3DEffect(.degrees(transferAngle), axis: (x: 0, y: 1, z: 0), perspective: 0.08)
                     .position(x: discX + (channelX - discX) * transferAcross,
                               y: inset + step * (transferRow + 0.5))
@@ -392,8 +394,9 @@ private struct VerticalMagazine: View {
                     .offset(x: -headSize * 0.025, y: -headSize * 0.025)
             }
             .frame(width: headSize, height: headSize)
+            .scaleEffect(1 + lift * 0.095)
             .position(x: headX, y: headY)
-            .shadow(color: .black.opacity(0.8), radius: 4, x: 2, y: 3)
+            .shadow(color: .black.opacity(0.8), radius: 1 + lift * 4, x: 1 + lift, y: 1 + lift * 5)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
 
@@ -461,6 +464,8 @@ private struct VerticalMagazine: View {
         motionTask?.cancel()
         transferAlbumID = nil
         seatedAlbumID = nil
+        retractedAt = 0
+        lift = 1
         extensionAmount = 0
         page = target
         if let id = state.albumID,
@@ -474,7 +479,9 @@ private struct VerticalMagazine: View {
         transferAlbumID = nil
         seatedAlbumID = nil
         guard let id = id, let index = catalog.albums.firstIndex(where: { $0.id == id }) else {
-            withAnimation(reduced ? nil : .easeOut(duration: 0.18)) { extensionAmount = 0 }
+            retractedAt = ProcessInfo.processInfo.systemUptime + (reduced ? 0 : 0.36)
+            withAnimation(reduced ? nil : .easeOut(duration: 0.10)) { lift = 1 }
+            withAnimation(reduced ? nil : .easeInOut(duration: 0.26).delay(0.10)) { extensionAmount = 0 }
             return
         }
         let targetPage = index / capacity
@@ -484,43 +491,67 @@ private struct VerticalMagazine: View {
         if reduced {
             page = targetPage
             carriageRow = row
+            lift = 0
             extensionAmount = 1
             seatedAlbumID = id
             return
         }
 
         motionTask = Task { @MainActor in
-            withAnimation(.easeInOut(duration: 0.19)) { extensionAmount = 0 }
-            try? await Task.sleep(nanoseconds: 190_000_000)
-            guard !Task.isCancelled else { return }
-
-            if retrieve {
-                page = targetPage
-                transferRow = -0.5
-                transferAcross = 1
-                transferAngle = 82
-                transferAlbumID = id
-                withAnimation(.easeInOut(duration: 0.48)) { transferRow = row }
-                try? await Task.sleep(nanoseconds: 480_000_000)
-                guard !Task.isCancelled else { return }
-                withAnimation(.easeInOut(duration: 0.32)) {
-                    transferAcross = 0
-                    transferAngle = 0
+            do {
+                try Task.checkCancellation()
+                // Brake before lifting the spindle clear of the disc.
+                if lift < 1 {
+                    try await wait(0.14)
+                    withAnimation(.easeOut(duration: 0.10)) { lift = 1 }
+                    try await wait(0.10)
                 }
-                try? await Task.sleep(nanoseconds: 320_000_000)
-                guard !Task.isCancelled else { return }
-                transferAlbumID = nil
-            }
+                if extensionAmount > 0 {
+                    withAnimation(.timingCurve(0.44, 0, 0.22, 1, duration: 0.26)) { extensionAmount = 0 }
+                    retractedAt = ProcessInfo.processInfo.systemUptime + 0.26
+                }
+                // A previous selection may already have started the return stroke.
+                let remaining = retractedAt - ProcessInfo.processInfo.systemUptime
+                if remaining > 0 { try await wait(remaining) }
 
-            let duration = 0.24 + abs(carriageRow - row) * 0.085
-            withAnimation(.easeInOut(duration: duration)) { carriageRow = row }
-            try? await Task.sleep(nanoseconds: UInt64(duration * 1_000_000_000))
-            guard !Task.isCancelled else { return }
-            withAnimation(.easeOut(duration: 0.21)) { extensionAmount = 1 }
-            try? await Task.sleep(nanoseconds: 210_000_000)
-            guard !Task.isCancelled else { return }
-            seatedAlbumID = id
+                if retrieve {
+                    page = targetPage
+                    transferRow = -1
+                    transferAcross = 1
+                    transferAngle = 86
+                    transferAlbumID = id
+                    // Mount the edge-on disc before moving the feed.
+                    try await wait(0.03)
+                    let feed = 0.28 + 0.065 * row
+                    withAnimation(.timingCurve(0.36, 0, 0.24, 1, duration: feed)) { transferRow = row }
+                    try await wait(feed)
+                    withAnimation(.timingCurve(0.42, 0, 0.2, 1, duration: 0.40)) {
+                        transferAcross = 0
+                        transferAngle = 0
+                    }
+                    try await wait(0.40)
+                    transferAlbumID = nil
+                }
+
+                let distance = abs(carriageRow - row)
+                if distance > 0 {
+                    let travel = 0.19 + 0.088 * distance
+                    withAnimation(.timingCurve(0.38, 0, 0.26, 1, duration: travel)) { carriageRow = row }
+                    try await wait(travel)
+                }
+                withAnimation(.timingCurve(0.36, 0, 0.20, 1, duration: 0.28)) { extensionAmount = 1 }
+                try await wait(0.28)
+                withAnimation(.spring(response: 0.19, dampingFraction: 0.78)) { lift = 0 }
+                try await wait(0.10)
+                seatedAlbumID = id
+            } catch {
+                // A newer selection owns the mechanism.
+            }
         }
+    }
+
+    private func wait(_ seconds: Double) async throws {
+        try await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
     }
 }
 
@@ -536,7 +567,7 @@ private struct ChangerDisc: View {
             let size = min(geo.size.width, geo.size.height)
             ZStack {
                 Circle().fill(AngularGradient(colors: [.gray, .white, Color(white: 0.25), .gray, .white, .gray], center: .center))
-                MediaRotor(playing: playing, period: 1.9) {
+                DiscMotor(playing: playing) {
                     MediaArtwork(album: album, catalog: catalog)
                         .frame(width: size * 0.962, height: size * 0.962)
                         .clipShape(Circle())
@@ -553,5 +584,52 @@ private struct ChangerDisc: View {
         }
         .aspectRatio(1, contentMode: .fit)
         .accessibilityHidden(true)
+    }
+}
+
+/// Integrate a smooth speed ramp, retaining both speed and angle on interruption.
+private struct DiscMotor<Label: View>: View {
+    let playing: Bool
+    @ViewBuilder let label: () -> Label
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.scenePhase) private var scene
+    @State private var ramp = Ramp()
+    @State private var coasting = false
+
+    private struct Ramp {
+        var start = 0.0
+        var angle = 0.0
+        var initial = 0.0
+        var target = 0.0
+        var duration = 0.0
+
+        func sample(_ now: Double) -> (angle: Double, speed: Double) {
+            let elapsed = max(0, now - start)
+            let t = duration > 0 ? min(1, elapsed / duration) : 1
+            let delta = target - initial
+            let travel = duration * (initial * t + delta * t * t * t * (1 - t / 2))
+            return (angle + travel + target * max(0, elapsed - duration),
+                    initial + delta * t * t * (3 - 2 * t))
+        }
+    }
+
+    private var running: Bool { playing && !reduced && scene == .active }
+
+    var body: some View {
+        TimelineView(.animation(paused: !running && !coasting)) { _ in
+            label().rotationEffect(.degrees(ramp.sample(ProcessInfo.processInfo.systemUptime).angle))
+        }
+        .task(id: running) {
+            let now = ProcessInfo.processInfo.systemUptime
+            let sample = ramp.sample(now)
+            let duration = running ? 0.44 : (reduced || scene != .active ? 0 : 0.22)
+            ramp = Ramp(start: now, angle: sample.angle.truncatingRemainder(dividingBy: 360),
+                        initial: sample.speed, target: running ? 216 : 0, duration: duration)
+            coasting = !running && sample.speed > 0 && duration > 0
+            if coasting {
+                try? await Task.sleep(nanoseconds: 230_000_000)
+                if !Task.isCancelled { coasting = false }
+            }
+        }
     }
 }
