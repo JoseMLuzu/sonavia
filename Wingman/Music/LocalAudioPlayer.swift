@@ -1,7 +1,52 @@
 import Foundation
 import AVFoundation
+import Combine
+
+/// Main-thread rendezvous between a visible mechanism and prepared local audio.
+final class PlaybackCue: ObservableObject {
+    private var owner: UUID?
+    private var pending: String?
+    private var request = UUID()
+    private var completion: (() -> Void)?
+
+    func attach(_ id: UUID) { owner = id }
+
+    func detach(_ id: UUID) {
+        guard owner == id else { return }
+        owner = nil
+        release()
+    }
+
+    func select(_ album: String?) {
+        completion = nil
+        pending = owner == nil ? nil : album
+        guard pending != nil else { return }
+        // Safety net if SwiftUI coalesces rapid selections into no visible change.
+        request = UUID()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self, request] in
+            if self?.request == request { self?.release() }
+        }
+    }
+
+    func whenReady(_ action: @escaping () -> Void) {
+        if pending == nil { action() } else { completion = action }
+    }
+
+    func finish(_ id: UUID, album: String?) {
+        guard id == owner, album == pending else { return }
+        release()
+    }
+
+    private func release() {
+        pending = nil
+        let action = completion
+        completion = nil
+        action?()
+    }
+}
 
 protocol RecordPlayer: AnyObject {
+    var cue: PlaybackCue { get }
     var state: PlaybackState { get }
     var onState: ((PlaybackState) -> Void)? { get set }
     func handle(_ command: PlaybackCommand)
@@ -9,6 +54,7 @@ protocol RecordPlayer: AnyObject {
 
 /// The turntable owns this player. The controller only receives its snapshots.
 final class LocalAudioPlayer: NSObject, RecordPlayer, AVAudioPlayerDelegate {
+    let cue = PlaybackCue()
     private let catalog: AlbumCatalog
     private var player: AVAudioPlayer?
     private var album: Album?
@@ -70,7 +116,7 @@ final class LocalAudioPlayer: NSObject, RecordPlayer, AVAudioPlayerDelegate {
                 loadTrack(index: index)
             } else if state.phase == .paused {
                 if let player = player {
-                    start(player)
+                    startWhenReady(player)
                 } else if album != nil {
                     loadTrack(index: trackIndex)
                 }
@@ -92,6 +138,7 @@ final class LocalAudioPlayer: NSObject, RecordPlayer, AVAudioPlayerDelegate {
             player.currentTime = min(max(0, seconds), max(0, player.duration - 0.01))
             state.elapsed = player.currentTime
         case .eject:
+            cue.select(nil)
             invalidateLoad()
             player?.stop()
             player = nil
@@ -131,6 +178,7 @@ final class LocalAudioPlayer: NSObject, RecordPlayer, AVAudioPlayerDelegate {
         player = nil
         trackIndex = index
         let track = album.tracks[index]
+        if state.albumID != album.id { cue.select(album.id) }
         state = PlaybackState(albumID: album.id, trackID: track.id, phase: .loading,
                               elapsed: 0, duration: track.duration,
                               shuffleEnabled: state.shuffleEnabled, repeatMode: state.repeatMode)
@@ -149,8 +197,18 @@ final class LocalAudioPlayer: NSObject, RecordPlayer, AVAudioPlayerDelegate {
                 audio.delegate = self
                 self.player = audio
                 self.state.duration = audio.duration
-                self.start(audio)
+                self.startWhenReady(audio)
             }
+        }
+    }
+
+    private func startWhenReady(_ audio: AVAudioPlayer) {
+        let generation = loadGeneration
+        state.phase = .loading
+        cue.whenReady { [weak self, weak audio] in
+            guard let self = self, let audio = audio, self.loadGeneration == generation,
+                  self.player === audio, self.state.phase == .loading else { return }
+            self.start(audio)
         }
     }
 
@@ -204,7 +262,7 @@ final class LocalAudioPlayer: NSObject, RecordPlayer, AVAudioPlayerDelegate {
         guard let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
               let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
         if type == .began {
-            let wasPlaying = state.phase == .playing
+            let wasPlaying = state.phase == .playing || state.phase == .loading
             if wasPlaying { handle(.pause) }
             resumeAfterInterruption = wasPlaying
         } else {

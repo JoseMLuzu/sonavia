@@ -31,6 +31,7 @@ private struct TurntableRoot: View {
 
     var body: some View {
         FormatGate(formats: formats, catalog: catalog) { PadPlayerView(catalog: catalog, host: host) }
+            .environmentObject(host.playbackCue)
             .task {
                 host.start()
                 UIApplication.shared.isIdleTimerDisabled = true
@@ -58,6 +59,7 @@ private struct LibraryRoot: View {
 
     var body: some View {
         FormatGate(formats: formats, catalog: catalog) { LibraryView(catalog: catalog, controller: controller) }
+            .environmentObject(controller.playbackCue)
             .task { if !controller.isLocal { controller.start() } }
             .onChange(of: scenePhase) { phase in
                 if phase == .active && !controller.isLocal { controller.start() }

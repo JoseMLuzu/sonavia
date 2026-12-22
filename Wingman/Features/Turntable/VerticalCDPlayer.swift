@@ -241,7 +241,7 @@ private struct VerticalTransport: View {
 }
 
 /// Six fixed seats and a motorized carriage. Playback commands are issued immediately.
-/// The mechanism follows confirmed album IDs and never changes the playback clock.
+/// The local player waits for the spindle to seat before starting a new disc.
 private struct VerticalMagazine: View {
     let catalog: AlbumCatalog
     let state: PlaybackState
@@ -250,6 +250,9 @@ private struct VerticalMagazine: View {
     let send: (PlaybackCommand) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @EnvironmentObject private var cue: PlaybackCue
+    @Environment(\.scenePhase) private var scene
+    @State private var owner = UUID()
     @State private var page = 0
     @State private var carriageRow = 0.0
     @State private var extensionAmount = 0.0
@@ -283,10 +286,19 @@ private struct VerticalMagazine: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .onAppear { follow(state.albumID) }
+        .onAppear {
+            if scene == .active { cue.attach(owner) }
+            follow(state.albumID)
+        }
+        .onChange(of: scene) { phase in
+            if phase == .active { cue.attach(owner) } else { cue.detach(owner) }
+        }
         .onChange(of: state.albumID) { follow($0) }
         .onChange(of: reduced) { if $0 { follow(state.albumID) } }
-        .onDisappear { motionTask?.cancel() }
+        .onDisappear {
+            motionTask?.cancel()
+            cue.detach(owner)
+        }
     }
 
     private func pageControls(compact: Bool) -> some View {
@@ -452,6 +464,7 @@ private struct VerticalMagazine: View {
         lift = 1
         extensionAmount = 0
         page = target
+        cue.finish(owner, album: state.albumID)
         if let id = state.albumID,
            let index = catalog.albums.firstIndex(where: { $0.id == id }), index / capacity == page {
             follow(id)
@@ -478,6 +491,7 @@ private struct VerticalMagazine: View {
             lift = 0
             extensionAmount = 1
             seatedAlbumID = id
+            cue.finish(owner, album: id)
             return
         }
 
@@ -526,8 +540,9 @@ private struct VerticalMagazine: View {
                 withAnimation(.timingCurve(0.36, 0, 0.20, 1, duration: 0.28)) { extensionAmount = 1 }
                 try await wait(0.28)
                 withAnimation(.spring(response: 0.19, dampingFraction: 0.78)) { lift = 0 }
-                try await wait(0.10)
+                try await wait(0.19)
                 seatedAlbumID = id
+                cue.finish(owner, album: id)
             } catch {
                 // A newer selection owns the mechanism.
             }

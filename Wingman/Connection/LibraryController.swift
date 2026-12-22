@@ -40,6 +40,7 @@ final class LibraryController: ObservableObject {
     private var waitingFormat: MediaFormat?
     private let formats: FormatSelectionStore
 
+    var playbackCue: PlaybackCue { localPlayer.cue }
     private let localPlayer: RecordPlayer
     private let defaults: UserDefaults
     private var browser: NWBrowser?

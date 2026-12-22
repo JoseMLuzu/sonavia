@@ -19,6 +19,7 @@ final class TurntableHost: ObservableObject {
 
     private let formats: FormatSelectionStore
     private var requestedFormat: MediaFormat?
+    var playbackCue: PlaybackCue { player.cue }
     private let player: RecordPlayer
     private let defaults: UserDefaults
     private var identity: InstallationIdentity?
