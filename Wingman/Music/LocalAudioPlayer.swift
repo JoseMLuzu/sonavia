@@ -9,11 +9,26 @@ final class PlaybackCue: ObservableObject {
     private var request = UUID()
     private var completion: (() -> Void)?
 
-    func attach(_ id: UUID) { owner = id }
+    fileprivate weak var output: AVAudioPlayer? {
+        didSet { output?.isMeteringEnabled = owner != nil }
+    }
+
+    func outputLevel() -> Double {
+        guard let audio = output, audio.isPlaying, audio.isMeteringEnabled else { return 0 }
+        audio.updateMeters()
+        let db = (0..<audio.numberOfChannels).map { audio.averagePower(forChannel: $0) }.max() ?? -160
+        return min(1, max(0, (Double(db) + 42) / 34))
+    }
+
+    func attach(_ id: UUID) {
+        owner = id
+        output?.isMeteringEnabled = true
+    }
 
     func detach(_ id: UUID) {
         guard owner == id else { return }
         owner = nil
+        output?.isMeteringEnabled = false
         release()
     }
 
@@ -196,6 +211,7 @@ final class LocalAudioPlayer: NSObject, RecordPlayer, AVAudioPlayerDelegate {
                 }
                 audio.delegate = self
                 self.player = audio
+                self.cue.output = audio
                 self.state.duration = audio.duration
                 self.startWhenReady(audio)
             }
