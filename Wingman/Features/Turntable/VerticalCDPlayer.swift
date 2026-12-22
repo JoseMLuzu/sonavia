@@ -12,6 +12,101 @@ private let changerMetal = LinearGradient(
     startPoint: .leading, endPoint: .trailing
 )
 
+/// The iPad is the display. Playback and equipment controls live in the library.
+struct FramedCDPlayer: View {
+    let catalog: AlbumCatalog
+    let state: PlaybackState
+    let back: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    private var album: Album? { state.albumID.flatMap { catalog.album(id: $0) } }
+
+    var body: some View {
+        GeometryReader { geo in
+            let margin = min(geo.size.width, geo.size.height) * 0.031
+            let width = geo.size.width - 2 * margin
+            let height = geo.size.height - 2 * margin
+            let portrait = height > width
+            let short = min(width, height)
+            ZStack {
+                artwork
+                    .frame(width: width, height: height)
+                    .clipped()
+                    .overlay(Rectangle().strokeBorder(.black.opacity(0.38), lineWidth: 1))
+                VerticalMagazine(catalog: catalog, state: state, enabled: true, canEject: false,
+                                 send: { _ in }, showcase: true, framed: true)
+                    .frame(width: width * (portrait ? 0.35 : 0.30),
+                           height: height * (portrait ? 0.67 : 0.84))
+                    .position(x: width * (portrait ? 0.76 : 0.805), y: height * (portrait ? 0.39 : 0.50))
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                caption(size: short, portrait: portrait)
+                    .frame(width: width * (portrait ? 0.86 : 0.57), alignment: .leading)
+                    .padding(.leading, width * 0.066)
+                    .padding(.bottom, height * (portrait ? 0.065 : 0.106))
+                    .frame(width: width, height: height, alignment: .bottomLeading)
+                Button(action: back) {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 19, weight: .regular))
+                        .foregroundColor(.white.opacity(0.85))
+                        .shadow(color: .black, radius: 3)
+                        .frame(width: 48, height: 48).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Back to Library")
+                .padding(.leading, max(12, width * 0.033))
+                .padding(.top, max(12, height * 0.035))
+                .frame(width: width, height: height, alignment: .topLeading)
+            }
+            .frame(width: width, height: height)
+            .padding(margin)
+        }
+        .background(Color(red: 0.90, green: 0.88, blue: 0.83))
+        .ignoresSafeArea(.container, edges: .vertical)
+    }
+
+    private var artwork: some View {
+        ZStack {
+            StageLighting(album: album, catalog: catalog, playing: state.phase == .playing, showcase: true)
+            if let album = album {
+                MediaArtwork(album: album, catalog: catalog)
+                    .id(album.id)
+                    .transition(.opacity)
+                    .mask(LinearGradient(colors: [.white, .white, .white.opacity(0.54), .clear],
+                                         startPoint: .leading, endPoint: .trailing))
+            }
+            LinearGradient(stops: [
+                .init(color: .black.opacity(0.34), location: 0),
+                .init(color: .clear, location: 0.24),
+                .init(color: .clear, location: 0.48),
+                .init(color: .black.opacity(0.76), location: 1)
+            ], startPoint: .top, endPoint: .bottom)
+        }
+        .animation(reduced ? nil : .easeInOut(duration: 0.65), value: album?.id)
+    }
+
+    private func caption(size: CGFloat, portrait: Bool) -> some View {
+        VStack(alignment: .leading, spacing: size * 0.012) {
+            if let album = album {
+                Text(album.artist.uppercased())
+                    .font(.system(size: max(14, size * 0.023), weight: .medium))
+                    .tracking(size * 0.005)
+                    .foregroundColor(changerPaper)
+                Text(album.tracks.first(where: { $0.id == state.trackID })?.title ?? album.title)
+                    .font(.system(size: size * (portrait ? 0.094 : 0.102), weight: .regular, design: .serif))
+                    .tracking(-size * 0.003)
+                    .accessibilityAddTraits(.isHeader)
+            } else {
+                Text("Sonavia").font(.system(size: size * 0.09, weight: .light, design: .serif))
+            }
+            if let error = state.error { Text(error).font(.body) }
+        }
+        .lineLimit(2).minimumScaleFactor(0.55)
+        .foregroundColor(Color(white: 0.98))
+        .shadow(color: .black.opacity(0.55), radius: 8, y: 2)
+    }
+}
+
 struct VerticalCDPlayer<Header: View>: View {
     let catalog: AlbumCatalog
     let state: PlaybackState
@@ -323,6 +418,7 @@ private struct VerticalMagazine: View {
     private let capacity = 6
     var landscape = false
     var showcase = false
+    var framed = false
     private var pageCount: Int { max(1, (catalog.albums.count + capacity - 1) / capacity) }
     private var visibleAlbums: [Album] {
         Array(catalog.albums.dropFirst(page * capacity).prefix(capacity))
@@ -442,27 +538,40 @@ private struct VerticalMagazine: View {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
 
-            ChangerGlass(width: width, height: height)
+            ChangerGlass(width: width, height: height, framed: framed)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
         .clipShape(RoundedRectangle(cornerRadius: 5))
         .background(alignment: .bottom) {
-            Ellipse().fill(.black.opacity(0.95))
-                .frame(width: width * 1.33, height: width * 0.075)
-                .blur(radius: width * 0.035)
-                .offset(y: width * 0.074)
+            if !framed {
+                Ellipse().fill(.black.opacity(0.95))
+                    .frame(width: width * 1.33, height: width * 0.075)
+                    .blur(radius: width * 0.035)
+                    .offset(y: width * 0.074)
+            }
         }
         .overlay(alignment: .bottom) {
-            HStack {
-                foot(width)
-                Spacer()
-                foot(width)
+            if framed {
+                RoundedRectangle(cornerRadius: 5)
+                    .strokeBorder(LinearGradient(colors: [
+                        Color(red: 1, green: 0.92, blue: 0.78),
+                        Color(red: 0.43, green: 0.33, blue: 0.23),
+                        Color(red: 0.88, green: 0.76, blue: 0.59),
+                        Color(red: 0.38, green: 0.29, blue: 0.22)
+                    ], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: max(1, width * 0.013))
+                    .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(.black.opacity(0.7), lineWidth: 1).padding(width * 0.014))
+            } else {
+                HStack {
+                    foot(width)
+                    Spacer()
+                    foot(width)
+                }
+                .padding(.horizontal, width * 0.09)
+                .offset(y: width * 0.059)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
             }
-            .padding(.horizontal, width * 0.09)
-            .offset(y: width * 0.059)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
         }
 
     }
@@ -485,22 +594,25 @@ private struct VerticalMagazine: View {
                 .shadow(color: .black.opacity(0.85), radius: 3, y: 4)
 
             if let album = album, transferAlbumID != album.id {
-                Button {
-                    if selected {
-                        if state.phase == .paused || state.phase == .finished { send(.play) }
-                    } else { send(.playAlbum(album.id)) }
-                } label: {
-                    ChangerDisc(album: album, catalog: catalog,
-                                playing: enabled && selected && seatedAlbumID == album.id && state.phase == .playing)
-                        .frame(width: size * 0.94, height: size * 0.94)
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Circle())
+                let disc = ChangerDisc(album: album, catalog: catalog,
+                                       playing: enabled && selected && seatedAlbumID == album.id && state.phase == .playing)
+                    .frame(width: size * 0.94, height: size * 0.94)
+                if framed {
+                    disc
+                } else {
+                    Button {
+                        if selected {
+                            if state.phase == .paused || state.phase == .finished { send(.play) }
+                        } else { send(.playAlbum(album.id)) }
+                    } label: {
+                        disc.frame(minWidth: 44, minHeight: 44).contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!enabled)
+                    .accessibilityLabel("Select CD, " + album.title)
+                    .accessibilityValue("Disc \(position + 1)" + (selected ? ", selected" : ""))
+                    .accessibilityAddTraits(selected ? .isSelected : [])
                 }
-                .buttonStyle(.plain)
-                .disabled(!enabled)
-                .accessibilityLabel("Select CD, " + album.title)
-                .accessibilityValue("Disc \(position + 1)" + (selected ? ", selected" : ""))
-                .accessibilityAddTraits(selected ? .isSelected : [])
             } else {
                 VStack(spacing: 4) {
                     Circle().fill(Color(white: 0.27)).frame(width: size * 0.10)
@@ -734,6 +846,7 @@ private struct ChangerHousing: View {
 private struct ChangerGlass: View {
     let width: CGFloat
     let height: CGFloat
+    let framed: Bool
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -753,10 +866,16 @@ private struct ChangerGlass: View {
                 LinearGradient(colors: [.white.opacity(0.88), .white.opacity(0.21), .white.opacity(0.12), .gray],
                                startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.2)
             RoundedRectangle(cornerRadius: 3).strokeBorder(.black.opacity(0.52), lineWidth: 2).padding(2)
-            Rectangle().fill(LinearGradient(colors: [.gray, Color(white: 0.26), Color(white: 0.12), .gray],
+            if framed {
+                LinearGradient(colors: [.brown.opacity(0.30), .clear, .orange.opacity(0.17)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                    .blendMode(.color)
+            } else {
+                Rectangle().fill(LinearGradient(colors: [.gray, Color(white: 0.26), Color(white: 0.12), .gray],
                                              startPoint: .leading, endPoint: .trailing))
-                .frame(height: width * 0.047)
-                .overlay(Rectangle().strokeBorder(.white.opacity(0.32), lineWidth: 0.7))
+                    .frame(height: width * 0.047)
+                    .overlay(Rectangle().strokeBorder(.white.opacity(0.32), lineWidth: 0.7))
+            }
         }
         .frame(width: width, height: height)
     }
