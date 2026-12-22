@@ -186,6 +186,35 @@ private struct PadLibraryView: View {
         }
     }
 
+    @AppStorage("sonavia.cdEquipment.v1") private var equipment: CDEquipment = .vertical
+
+    private var equipmentMenu: some View {
+        Menu {
+            Picker("CD equipment", selection: $equipment) {
+                ForEach(CDEquipment.allCases) { item in Text(item.title).tag(item) }
+            }
+            if host.playback.albumID != nil {
+                Button("Eject CD") { host.handle(.eject) }
+                Button("Shuffle", action: { host.handle(.setShuffle(host.playback.shuffleEnabled != true)) })
+                    .accessibilityValue(host.playback.shuffleEnabled == true ? "On" : "Off")
+                if let mode = host.playback.repeatMode {
+                    Button("Repeat · " + mode.label) { host.handle(.setRepeat(mode.nextMode)) }
+                }
+            }
+            Section {
+                Text(host.status)
+                Button("Retry network") { host.start() }
+                if host.rememberedController {
+                    Button("Forget paired iPhone", role: .destructive) { host.forgetController() }
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis.circle").font(.title2).frame(width: 44, height: 44)
+        }
+        .accessibilityLabel("CD equipment")
+        .accessibilityValue(equipment.title)
+    }
+
     private var header: some View {
         HStack(spacing: 16) {
             if let section = section {
@@ -218,6 +247,7 @@ private struct PadLibraryView: View {
                 .frame(minWidth: 44, minHeight: 44)
             }
             .accessibilityLabel(formats.active.playerTitle)
+            if formats.active == .cd { equipmentMenu }
 
             Rectangle().fill(.white.opacity(0.18)).frame(width: 1, height: 24)
 
