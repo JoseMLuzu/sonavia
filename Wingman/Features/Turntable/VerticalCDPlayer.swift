@@ -272,7 +272,7 @@ private struct VerticalMagazine: View {
         GeometryReader { geo in
             let showControls = pageCount > 1 || (state.albumID != nil && canEject)
             let rackHeight = max(240, geo.size.height - (showControls ? 51 : 10))
-            let rackWidth = min(geo.size.width * 0.92, rackHeight * 0.285)
+            let rackWidth = min(geo.size.width * 0.92, rackHeight * 0.267)
             VStack(spacing: 3) {
                 magazine(width: rackWidth, height: rackHeight)
                     .frame(width: rackWidth, height: rackHeight)
@@ -323,33 +323,18 @@ private struct VerticalMagazine: View {
     }
 
     private func magazine(width: CGFloat, height: CGFloat) -> some View {
-        let inset = max(10, width * 0.065)
+        let inset = max(10, width * 0.095)
         let step = (height - inset * 2) / CGFloat(capacity)
         let discSize = min(width * 0.66, step * 0.965)
-        let discX = width * 0.44
-        let railX = width * 0.84
+        let discX = width * 0.47
+        let railX = width * 0.856
         let channelX = width * 0.93
-        let headSize = discSize * 0.27
+        let headSize = discSize * 0.293
         let headX = railX - (railX - discX) * extensionAmount
         let headY = inset + step * (carriageRow + 0.5)
         return ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: 6)
-                .fill(LinearGradient(colors: [Color(white: 0.45), Color(white: 0.16), Color(white: 0.065), Color(white: 0.16)],
-                                     startPoint: .leading, endPoint: .trailing))
-                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.white.opacity(0.35), lineWidth: 1))
-
-            RoundedRectangle(cornerRadius: 3)
-                .fill(LinearGradient(colors: [Color(white: 0.12), Color(white: 0.032), Color(white: 0.085)],
-                                     startPoint: .leading, endPoint: .trailing))
-                .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(.black.opacity(0.7), lineWidth: 1))
-                .padding(.horizontal, width * 0.045)
-                .padding(.vertical, 6)
-
-            RoundedRectangle(cornerRadius: 2)
-                .fill(LinearGradient(colors: [.black, Color(white: 0.16), .black],
-                                     startPoint: .leading, endPoint: .trailing))
-                .frame(width: width * 0.095, height: height - inset * 2)
-                .position(x: channelX, y: height / 2)
+            ChangerHousing(width: width, height: height)
+                .allowsHitTesting(false)
 
             ForEach(0..<capacity, id: \.self) { row in
                 let album = visibleAlbums.indices.contains(row) ? visibleAlbums[row] : nil
@@ -358,16 +343,19 @@ private struct VerticalMagazine: View {
                     .position(x: discX, y: inset + step * (CGFloat(row) + 0.5))
             }
 
-            Capsule().fill(changerMetal)
-                .frame(width: max(4, width * 0.026), height: height - inset * 2)
-                .shadow(color: .black.opacity(0.8), radius: 2, x: 2)
-                .position(x: railX, y: height / 2)
-                .allowsHitTesting(false)
-
-            RoundedRectangle(cornerRadius: 2).fill(changerMetal)
-                .frame(width: width * 0.085, height: 5)
-                .position(x: channelX, y: inset)
-                .allowsHitTesting(false)
+            ZStack {
+                Rectangle().fill(changerMetal)
+                    .frame(width: max(4, width * 0.035), height: height - 10)
+                ForEach([-1.0, 1.0], id: \.self) { end in
+                    RoundedRectangle(cornerRadius: 1).fill(changerMetal)
+                        .frame(width: width * 0.052, height: inset * 0.56)
+                        .overlay(Fastener().frame(width: width * 0.024))
+                        .offset(y: end * (height / 2 - inset * 0.55))
+                }
+            }
+            .shadow(color: .black.opacity(0.95), radius: 3, x: 3, y: 1)
+            .position(x: railX, y: height / 2)
+            .allowsHitTesting(false)
 
             if let transferAlbum = transferAlbumID.flatMap({ catalog.album(id: $0) }) {
                 ChangerDisc(album: transferAlbum, catalog: catalog, playing: false)
@@ -378,48 +366,42 @@ private struct VerticalMagazine: View {
                     .allowsHitTesting(false)
             }
 
-            RoundedRectangle(cornerRadius: 2)
-                .fill(LinearGradient(colors: [Color(white: 0.74), Color(white: 0.38), Color(white: 0.12)],
-                                     startPoint: .top, endPoint: .bottom))
-                .frame(width: max(headSize * 0.6, (railX - headX) + headSize * 0.30), height: max(5, headSize * 0.32))
-                .position(x: (headX + railX) / 2, y: headY)
-                .shadow(color: .black.opacity(0.75), radius: 3, y: 3)
+            PickupArm(size: headSize, reach: railX - headX, lift: lift,
+                      engaged: seatedAlbumID != nil && enabled)
+                .position(x: railX, y: headY)
                 .allowsHitTesting(false)
+                .accessibilityHidden(true)
 
-            ZStack {
-                Circle().fill(AngularGradient(colors: [.gray, .white, .gray, .black, .white, .gray], center: .center))
-                Circle().strokeBorder(.white.opacity(0.40), lineWidth: 0.7)
-                Circle().fill(Color(white: 0.13)).frame(width: headSize * 0.20)
-                Circle().fill(.white.opacity(0.35)).frame(width: headSize * 0.07)
-                    .offset(x: -headSize * 0.025, y: -headSize * 0.025)
-            }
-            .frame(width: headSize, height: headSize)
-            .scaleEffect(1 + lift * 0.095)
-            .position(x: headX, y: headY)
-            .shadow(color: .black.opacity(0.8), radius: 1 + lift * 4, x: 1 + lift, y: 1 + lift * 5)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-
-            Rectangle().fill(LinearGradient(colors: [.white.opacity(0.16), .clear, .clear, .black.opacity(0.30)],
-                                             startPoint: .leading, endPoint: .trailing))
-                .frame(width: width, height: height)
+            ChangerGlass(width: width, height: height)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 6))
-        .overlay(alignment: .bottom) {
-            Rectangle().fill(changerMetal).frame(height: 6)
-                .allowsHitTesting(false)
+        .clipShape(RoundedRectangle(cornerRadius: 5))
+        .background(alignment: .bottom) {
+            Ellipse().fill(.black.opacity(0.95))
+                .frame(width: width * 1.33, height: width * 0.075)
+                .blur(radius: width * 0.035)
+                .offset(y: width * 0.074)
         }
         .overlay(alignment: .bottom) {
             HStack {
-                Capsule().fill(changerMetal).frame(width: width * 0.12, height: 4)
+                foot(width)
                 Spacer()
-                Capsule().fill(changerMetal).frame(width: width * 0.12, height: 4)
-            }.padding(.horizontal, width * 0.12)
-                .offset(y: 4)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
+                foot(width)
+            }
+            .padding(.horizontal, width * 0.09)
+            .offset(y: width * 0.059)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+
+    }
+
+    private func foot(_ width: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            Rectangle().fill(changerMetal).frame(width: width * 0.05, height: width * 0.038)
+            Capsule().fill(changerMetal).frame(width: width * 0.13, height: width * 0.021)
+                .overlay(Capsule().strokeBorder(.white.opacity(0.25), lineWidth: 0.6))
         }
     }
 
@@ -427,7 +409,9 @@ private struct VerticalMagazine: View {
         let selected = album != nil && album?.id == state.albumID
         ZStack {
             Circle().fill(.black.opacity(0.9))
-                .overlay(Circle().strokeBorder(.white.opacity(0.10), lineWidth: 1.2))
+                .overlay(Circle().strokeBorder(
+                    LinearGradient(colors: [.black, .black, .white.opacity(0.42)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.4))
                 .shadow(color: .black.opacity(0.85), radius: 3, y: 4)
 
             if let album = album, transferAlbumID != album.id {
@@ -566,19 +550,27 @@ private struct ChangerDisc: View {
         GeometryReader { geo in
             let size = min(geo.size.width, geo.size.height)
             ZStack {
-                Circle().fill(AngularGradient(colors: [.gray, .white, Color(white: 0.25), .gray, .white, .gray], center: .center))
+                Circle().fill(AngularGradient(colors: [
+                    .gray, .white, .cyan.opacity(0.38), .gray, .black, changerPaper,
+                    .white, .gray, .black, .purple.opacity(0.45), .white, .gray
+                ], center: .center))
                 DiscMotor(playing: playing) {
                     MediaArtwork(album: album, catalog: catalog)
                         .frame(width: size * 0.962, height: size * 0.962)
                         .clipShape(Circle())
                 }
-                Circle().fill(LinearGradient(colors: [.white.opacity(0.14), .clear, .clear, .black.opacity(0.19)],
-                                             startPoint: .topLeading, endPoint: .bottomTrailing))
-                Circle().strokeBorder(.white.opacity(0.35), lineWidth: max(0.6, size * 0.006))
-                Circle().fill(.black.opacity(0.37)).frame(width: size * 0.16)
-                Circle().strokeBorder(.white.opacity(0.33), lineWidth: max(0.6, size * 0.006))
-                    .frame(width: size * 0.12)
-                Circle().fill(Color(white: 0.045)).frame(width: size * 0.075)
+                Circle().fill(AngularGradient(colors: [
+                    .clear, .white.opacity(0.09), .clear, .black.opacity(0.15),
+                    .clear, .white.opacity(0.17), .clear, .black.opacity(0.08), .clear
+                ], center: .center))
+                Circle().fill(RadialGradient(colors: [.clear, .black.opacity(0.21)],
+                                              center: .center, startRadius: size * 0.40, endRadius: size * 0.50))
+                Circle().strokeBorder(.white.opacity(0.27), lineWidth: 0.6)
+                Circle().fill(.black.opacity(0.28)).frame(width: size * 0.20)
+                    .overlay(Circle().strokeBorder(changerMetal, lineWidth: 0.65))
+                Circle().fill(Color(white: 0.06))
+                    .overlay(Circle().strokeBorder(changerMetal, lineWidth: size * 0.012))
+                    .frame(width: size * 0.106)
             }
             .frame(width: size, height: size)
         }
@@ -631,5 +623,127 @@ private struct DiscMotor<Label: View>: View {
                 if !Task.isCancelled { coasting = false }
             }
         }
+    }
+}
+
+private struct Fastener: View {
+    var body: some View {
+        Circle().fill(LinearGradient(colors: [.white, .gray, .black], startPoint: .topLeading, endPoint: .bottomTrailing))
+            .overlay(Circle().fill(.black.opacity(0.85)).scaleEffect(0.48))
+            .aspectRatio(1, contentMode: .fit)
+    }
+}
+
+private struct ChangerHousing: View {
+    let width: CGFloat
+    let height: CGFloat
+
+    var body: some View {
+        ZStack {
+            Rectangle().fill(LinearGradient(
+                colors: [Color(white: 0.055), Color(white: 0.18), Color(white: 0.11), Color(white: 0.045)],
+                startPoint: .leading, endPoint: .trailing))
+            Rectangle().fill(LinearGradient(colors: [.black, .clear, .black.opacity(0.4)],
+                                             startPoint: .leading, endPoint: .trailing))
+                .frame(width: width * 0.10)
+                .offset(x: width * 0.425)
+            Rectangle().fill(.white.opacity(0.16)).frame(width: 0.8)
+                .offset(x: -width * 0.434)
+            ForEach([-1.0, 1.0], id: \.self) { end in
+                Fastener().frame(width: width * 0.026)
+                    .offset(x: width * 0.42, y: end * (height / 2 - width * 0.086))
+            }
+        }
+        .frame(width: width, height: height)
+    }
+}
+
+private struct ChangerGlass: View {
+    let width: CGFloat
+    let height: CGFloat
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            LinearGradient(stops: [
+                .init(color: .white.opacity(0.29), location: 0),
+                .init(color: .white.opacity(0.045), location: 0.17),
+                .init(color: .clear, location: 0.175),
+                .init(color: .white.opacity(0.036), location: 0.24),
+                .init(color: .clear, location: 0.31),
+                .init(color: .black.opacity(0.12), location: 1)
+            ], startPoint: .topLeading, endPoint: .bottomTrailing)
+            Rectangle().fill(LinearGradient(colors: [.white.opacity(0.15), .clear],
+                                             startPoint: .leading, endPoint: .trailing))
+                .frame(width: width * 0.11)
+                .offset(x: -width * 0.43)
+            RoundedRectangle(cornerRadius: 5).strokeBorder(
+                LinearGradient(colors: [.white.opacity(0.88), .white.opacity(0.21), .white.opacity(0.12), .gray],
+                               startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.2)
+            RoundedRectangle(cornerRadius: 3).strokeBorder(.black.opacity(0.52), lineWidth: 2).padding(2)
+            Rectangle().fill(LinearGradient(colors: [.gray, Color(white: 0.26), Color(white: 0.12), .gray],
+                                             startPoint: .leading, endPoint: .trailing))
+                .frame(height: width * 0.047)
+                .overlay(Rectangle().strokeBorder(.white.opacity(0.32), lineWidth: 0.7))
+        }
+        .frame(width: width, height: height)
+    }
+}
+
+/// The rail is the fixed origin. Interpolate reach instead of independently
+/// animating the bar's frame and center so it stays inside its bearing.
+private struct PickupArm: View, Animatable {
+    let size: CGFloat
+    var reach: CGFloat
+    var lift: Double
+    let engaged: Bool
+
+    var animatableData: AnimatablePair<CGFloat, Double> {
+        get { AnimatablePair(reach, lift) }
+        set { reach = newValue.first; lift = newValue.second }
+    }
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 2).fill(changerMetal)
+                .frame(width: size * 0.42, height: size * 0.56)
+            RoundedRectangle(cornerRadius: 1)
+                .fill(LinearGradient(colors: [.white, Color(white: 0.64), Color(white: 0.45), Color(white: 0.23), .black],
+                                     startPoint: .top, endPoint: .bottom))
+                .frame(width: max(1, reach + size * 0.36), height: size * 0.31)
+                .offset(x: -reach / 2)
+            Fastener().frame(width: size * 0.14)
+            Circle().fill(engaged ? WingmanColor.amber : Color(white: 0.10))
+                .frame(width: size * 0.064)
+                .shadow(color: engaged ? WingmanColor.amber : .clear, radius: 2)
+                .offset(x: -size * 0.25)
+            spindle
+                .scaleEffect(1 + lift * 0.095)
+                .offset(x: -reach)
+                .shadow(color: .black.opacity(0.78), radius: 1 + lift * 4, x: 1 + lift, y: 1 + lift * 5)
+        }
+        .frame(width: size, height: size)
+        .shadow(color: .black.opacity(0.66), radius: 2, y: 2)
+    }
+
+    private var spindle: some View {
+        ZStack {
+            Circle().fill(AngularGradient(colors: [
+                Color(white: 0.30), .gray, .white, .gray, Color(white: 0.14),
+                .gray, .white, Color(white: 0.69), Color(white: 0.30)
+            ], center: .center))
+            Canvas { context, bounds in
+                for i in stride(from: 0.5, to: bounds.width * 0.40, by: 1.1) {
+                    let ring = CGRect(origin: .zero, size: bounds).insetBy(dx: i, dy: i)
+                    context.stroke(Path(ellipseIn: ring), with: .color(.black.opacity(0.13)), lineWidth: 0.45)
+                }
+            }
+            Circle().strokeBorder(LinearGradient(colors: [.white, .gray, .black],
+                                                  startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+            Circle().fill(Color(white: 0.055)).frame(width: size * 0.25)
+            Circle().fill(RadialGradient(colors: [.gray, .black], center: .topLeading,
+                                          startRadius: 0, endRadius: size * 0.18))
+                .frame(width: size * 0.19)
+        }
+        .frame(width: size, height: size)
     }
 }
