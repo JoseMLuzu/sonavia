@@ -23,7 +23,6 @@ struct VerticalCDPlayer<Header: View>: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var showcase = false
-    @State private var waveform: [Double] = []
     private var track: Track? { album?.tracks.first { $0.id == state.trackID } }
     private var album: Album? { state.albumID.flatMap { catalog.album(id: $0) } }
 
@@ -44,12 +43,6 @@ struct VerticalCDPlayer<Header: View>: View {
                     if !showcase {
                         header().padding(.horizontal, width * 0.038)
                     }
-                }
-                .task(id: track?.audioFile) {
-                    waveform = []
-                    guard let track = track, let url = catalog.resource(named: track.audioFile) else { return }
-                    let samples = await TrackEnvelope.read(url)
-                    if !Task.isCancelled { waveform = samples }
                 }
                 .onChange(of: state.albumID) { if $0 == nil { showcase = false } }
                 .onDisappear { showcase = false }
@@ -134,12 +127,12 @@ struct VerticalCDPlayer<Header: View>: View {
             }
             VStack(spacing: gap * 0.36) {
                 Text(track?.title ?? album?.title ?? "Choose a CD")
-                    .font(.system(size: titleSize, weight: .semibold))
-                    .tracking(-titleSize * 0.035).foregroundColor(.white)
+                    .font(.system(size: titleSize, weight: .regular))
+                    .tracking(-titleSize * 0.02).foregroundColor(.white)
                     .accessibilityAddTraits(.isHeader)
                 if let album = album {
                     Text(album.artist)
-                        .font(.system(size: titleSize * 0.54, weight: .regular))
+                        .font(.system(size: titleSize * 0.49, weight: .regular))
                         .foregroundColor(.white.opacity(0.79))
                 }
                 if !enabled || state.error != nil || state.phase == .loading || state.phase == .paused {
@@ -151,7 +144,8 @@ struct VerticalCDPlayer<Header: View>: View {
             .frame(height: titleSize * 2.05 + 15, alignment: .top)
             .shadow(color: .black.opacity(0.55), radius: 8, y: 3)
             if !showcase {
-                PadTrackSlider(state: state, inline: true, send: send, waveform: waveform)
+                PadTrackSlider(state: state, inline: true, send: send)
+                    .frame(maxWidth: max(300, cover + 68))
                     .id(state.trackID).disabled(!enabled)
                 VerticalTransport(state: state, enabled: enabled, send: send)
                     .padding(.horizontal, width * 0.07)

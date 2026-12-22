@@ -32,7 +32,7 @@ On iPhone, tap **Player** to open the immersive player and use the music-note bu
 
 In CD mode, the equipment menu switches between **Vertical** and **Top-loading** and remembers the choice on each device. In wide landscape layouts the vertical magazine shows four enlarged discs per page. Compact layouts show six. Use the arrows to browse the rest of the catalog. When the vertical player is visible on the playback device, audio prepares while the carriage moves. A new disc starts after the spindle seats. Changing tracks on the same disc requires no new movement. Leaving the player releases the wait, and Reduce Motion bypasses it.
 
-In landscape on iPad, tap the cover to hide the controls for display on a mirrored screen. Tap again to restore them. The background uses the cover colors and reacts to local output levels. The seek bar shows the waveform of the bundled audio. The shuffle and repeat controls operate on the current album, and the repeat control cycles between off, album and track.
+In landscape on iPad, tap the cover to hide the controls for display on a mirrored screen. Tap again to restore them. The background uses the cover colors and reacts to local output levels. Drag the thin progress line to seek. The shuffle and repeat controls operate on the current album, and the repeat control cycles between off, album and track.
 
 When the iPhone controls an approved iPad, the device indicator shows the receiver's confirmed format. Format requests use the existing encrypted connection. Older builds can still receive playback commands, with format synchronization and remote eject available when both devices have updated.
 
