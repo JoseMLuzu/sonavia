@@ -7,17 +7,7 @@ struct TurntableView: View {
     let openLibrary: () -> Void
     @EnvironmentObject private var formats: FormatSelectionStore
 
-    @AppStorage("sonavia.cdEquipment.v1") private var equipment: CDEquipment = .vertical
-
     var body: some View {
-        if formats.active == .cd && equipment == .vertical {
-            FramedCDPlayer(catalog: catalog, state: host.playback, back: openLibrary)
-        } else {
-            player
-        }
-    }
-
-    private var player: some View {
         ImmersivePlayer(catalog: catalog, format: formats.active, state: host.playback,
                         enabled: true, canEject: true, send: host.handle, back: openLibrary) {
             Menu {

@@ -6,7 +6,8 @@ struct PadPlayerView: View {
     @ObservedObject var host: TurntableHost
     @StateObject private var shelf: ShelfStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var showsTurntable = false
+    private enum Display { case equipment, artwork }
+    @State private var display: Display?
     @State private var section: GallerySection?
     @State private var query = ""
 
@@ -18,14 +19,21 @@ struct PadPlayerView: View {
 
     var body: some View {
         ZStack {
-            if showsTurntable {
+            if display == .artwork {
+                ArtworkPlayer(catalog: catalog, state: host.playback) {
+                    navigate(to: nil)
+                }
+                .transition(.opacity)
+            } else if display == .equipment {
                 TurntableView(catalog: catalog, host: host) {
-                    navigate(toTurntable: false)
+                    navigate(to: nil)
                 }
                 .transition(.opacity)
             } else {
                 PadLibraryView(catalog: catalog, host: host, shelf: shelf, openTurntable: {
-                    navigate(toTurntable: true)
+                    navigate(to: .equipment)
+                }, openArtwork: {
+                    navigate(to: .artwork)
                 }, section: $section, query: $query)
                 .transition(.opacity)
             }
@@ -49,9 +57,9 @@ struct PadPlayerView: View {
         }
     }
 
-    private func navigate(toTurntable: Bool) {
+    private func navigate(to destination: Display?) {
         withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) {
-            showsTurntable = toTurntable
+            display = destination
         }
     }
 }
@@ -67,6 +75,7 @@ private struct PadLibraryView: View {
     @ObservedObject var host: TurntableHost
     @ObservedObject var shelf: ShelfStore
     let openTurntable: () -> Void
+    let openArtwork: () -> Void
 
     @Environment(\.dynamicTypeSize) private var textSize
     @Binding var section: GallerySection?
@@ -247,6 +256,12 @@ private struct PadLibraryView: View {
                 .frame(minWidth: 44, minHeight: 44)
             }
             .accessibilityLabel(formats.active.playerTitle)
+            Button(action: openArtwork) {
+                Image(systemName: "photo.artframe")
+                    .font(.title2.weight(.light))
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("Artwork mode")
             if formats.active == .cd { equipmentMenu }
 
             Rectangle().fill(.white.opacity(0.18)).frame(width: 1, height: 24)
