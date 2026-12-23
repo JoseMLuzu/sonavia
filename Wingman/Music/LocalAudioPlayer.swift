@@ -5,12 +5,27 @@ import Combine
 /// Main-thread rendezvous between a visible mechanism and prepared local audio.
 final class PlaybackCue: ObservableObject {
     private var owner: UUID?
+    private var meterOwners = Set<UUID>()
     private var pending: String?
     private var request = UUID()
     private var completion: (() -> Void)?
 
     fileprivate weak var output: AVAudioPlayer? {
-        didSet { output?.isMeteringEnabled = owner != nil }
+        didSet { updateMetering() }
+    }
+
+    func beginMetering(_ id: UUID) {
+        meterOwners.insert(id)
+        updateMetering()
+    }
+
+    func endMetering(_ id: UUID) {
+        meterOwners.remove(id)
+        updateMetering()
+    }
+
+    private func updateMetering() {
+        output?.isMeteringEnabled = owner != nil || !meterOwners.isEmpty
     }
 
     func outputLevel() -> Double {
@@ -22,13 +37,13 @@ final class PlaybackCue: ObservableObject {
 
     func attach(_ id: UUID) {
         owner = id
-        output?.isMeteringEnabled = true
+        updateMetering()
     }
 
     func detach(_ id: UUID) {
         guard owner == id else { return }
         owner = nil
-        output?.isMeteringEnabled = false
+        updateMetering()
         release()
     }
 
