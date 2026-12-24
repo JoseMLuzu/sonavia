@@ -188,8 +188,11 @@ struct VerticalCDPlayer<Header: View>: View {
                 .accessibilityHidden(!controlsVisible)
 
             if room {
-                roomDetails(width: width * 0.30)
-                    .position(x: width * 0.70, y: height * 0.73)
+                roomDetails(width: width * 0.32)
+                    .padding(.trailing, width * 0.06)
+                    .padding(.bottom, height * 0.075)
+                    .frame(width: width, height: height, alignment: .bottomTrailing)
+                    .allowsHitTesting(roomControls)
             } else {
                 stagePanel(width: width * 0.49, height: height)
                     .position(x: width * 0.68, y: height * 0.535)
@@ -216,7 +219,21 @@ struct VerticalCDPlayer<Header: View>: View {
     }
 
     private func roomDetails(width: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .trailing, spacing: 7) {
+            if roomControls && album != nil {
+                VStack(alignment: .trailing, spacing: 0) {
+                    VerticalTransport(state: state, enabled: enabled, send: send, compact: true)
+                    PadTrackSlider(state: state, inline: false, send: send, accent: changerPaper, showsTimes: false)
+                        .id(state.trackID)
+                        .disabled(!enabled)
+                }
+                .padding(.bottom, 4)
+            }
+
+            if let message = state.error ?? (!enabled ? "Disconnected" : nil) {
+                Text(message).font(.caption)
+            }
+
             if let album = album {
                 Text(track?.title ?? album.title)
                     .font(.system(size: 27, weight: .regular, design: .serif))
@@ -226,23 +243,10 @@ struct VerticalCDPlayer<Header: View>: View {
                     .font(.subheadline)
                     .foregroundColor(changerPaper.opacity(0.69))
             }
-
-            if let message = state.error ?? (!enabled ? "Disconnected" : nil) {
-                Text(message).font(.caption)
-            }
-
-            if roomControls && album != nil {
-                VerticalTransport(state: state, enabled: enabled, send: send, compact: true)
-                    .padding(.leading, -8)
-                PadTrackSlider(state: state, inline: false, send: send, accent: changerPaper, showsTimes: false)
-                    .id(state.trackID)
-                    .disabled(!enabled)
-            }
         }
         .lineLimit(2)
-        .frame(width: width, alignment: .leading)
-        .frame(height: 172, alignment: .topLeading)
-        .allowsHitTesting(roomControls)
+        .multilineTextAlignment(.trailing)
+        .frame(width: width, alignment: .trailing)
     }
 
     private func stagePanel(width: CGFloat, height: CGFloat) -> some View {
