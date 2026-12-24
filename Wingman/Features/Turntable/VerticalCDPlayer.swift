@@ -124,7 +124,7 @@ struct VerticalCDPlayer<Header: View>: View {
                         .frame(width: width * 0.32, height: height)
                         .position(x: width * 0.235, y: height / 2)
                     stagePanel(width: width * 0.49, height: height)
-                        .position(x: width * 0.655, y: height * 0.535)
+                        .position(x: width * 0.68, y: height * 0.535)
                     header().padding(.horizontal, width * 0.04)
                     Text("Sonavia")
                         .font(.system(size: min(38, height * 0.048), weight: .light))
@@ -176,10 +176,9 @@ struct VerticalCDPlayer<Header: View>: View {
     }
 
     private func stagePanel(width: CGFloat, height: CGFloat) -> some View {
-        let titleSize = min(38, height * 0.049)
+        let titleSize = min(36, height * 0.045)
         let cover = min(width * 0.84, height * 0.53, height - 315)
-        let controlWidth = min(width, cover * 1.19)
-        return VStack(spacing: 0) {
+        return VStack(alignment: .leading, spacing: 0) {
             Group {
                 if let album = album {
                     GalleryCover(album: album, catalog: catalog)
@@ -195,35 +194,31 @@ struct VerticalCDPlayer<Header: View>: View {
                 }
             }
             .frame(width: cover, height: cover)
-            .clipShape(RoundedRectangle(cornerRadius: 13))
-            .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(
-                LinearGradient(colors: [.white.opacity(0.46), .white.opacity(0.10), .white.opacity(0.27)],
-                               startPoint: .topLeading, endPoint: .bottomTrailing)))
-            .shadow(color: .black.opacity(0.60), radius: 22, y: 14)
+            .clipShape(RoundedRectangle(cornerRadius: 9))
+            .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(
+                .white.opacity(0.19), lineWidth: 1))
+            .shadow(color: .black.opacity(0.33), radius: 14, y: 7)
 
-            VStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(track?.title ?? album?.title ?? "Choose a CD")
-                    .font(.system(size: titleSize, weight: .regular))
+                    .font(.system(size: titleSize, weight: .medium))
                     .accessibilityAddTraits(.isHeader)
                 if let album = album {
-                    Text(album.artist.uppercased())
-                        .font(.system(size: titleSize * 0.46, weight: .medium))
-                        .tracking(3)
+                    Text(album.artist)
+                        .font(.system(size: max(13, titleSize * 0.50), weight: .regular))
                         .foregroundColor(changerPaper.opacity(0.68))
                 }
             }
             .lineLimit(1)
             .minimumScaleFactor(0.6)
-            .frame(height: titleSize * 1.65, alignment: .top)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, height * 0.023)
 
-            PadTrackSlider(state: state, inline: true, send: send, accent: changerPaper)
+            PadTrackSlider(state: state, inline: false, send: send, accent: changerPaper)
                 .id(state.trackID)
                 .disabled(!enabled)
-                .padding(.top, height * 0.014)
-            VerticalTransport(state: state, enabled: enabled, send: send)
-                .padding(.horizontal, controlWidth * 0.045)
-                .padding(.top, height * 0.018)
+            VerticalTransport(state: state, enabled: enabled, send: send, compact: true)
+                .padding(.top, 6)
 
             Text(state.error ?? (!enabled ? "Disconnected" : state.phase == .loading ? "Loading CD" : ""))
                 .font(.caption)
@@ -232,7 +227,7 @@ struct VerticalCDPlayer<Header: View>: View {
                 .frame(height: 20)
         }
         .foregroundColor(changerPaper)
-        .frame(width: controlWidth)
+        .frame(width: cover)
     }
 
     private func details(coverSize: CGFloat) -> some View {
@@ -306,16 +301,17 @@ private struct VerticalTransport: View {
     let state: PlaybackState
     let enabled: Bool
     let send: (PlaybackCommand) -> Void
+    var compact = false
 
     private var active: Bool { state.phase == .playing || state.phase == .loading }
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: compact ? 0 : 10) {
             Button {
                 send(.setShuffle(state.shuffleEnabled != true))
             } label: {
                 Image(systemName: "shuffle")
-                    .font(.system(size: 21, weight: .light))
+                    .font(.system(size: compact ? 17 : 21, weight: .regular))
                     .frame(minWidth: 44, minHeight: 44)
                     .foregroundColor(state.shuffleEnabled == true ? changerPaper : changerPaper.opacity(0.45))
             }
@@ -331,9 +327,11 @@ private struct VerticalTransport: View {
 
             Button { send(active ? .pause : .play) } label: {
                 Image(systemName: active ? "pause.fill" : "play.fill")
-                    .font(.system(size: 28, weight: .medium))
-                    .frame(width: 72, height: 72)
-                    .overlay(Circle().strokeBorder(changerPaper.opacity(0.90), lineWidth: 1.5))
+                    .font(.system(size: compact ? 21 : 28, weight: .medium))
+                    .frame(width: compact ? 52 : 72, height: compact ? 52 : 72)
+                    .foregroundColor(compact ? Color(white: 0.10) : changerPaper)
+                    .background(Circle().fill(compact ? changerPaper : .clear))
+                    .overlay(Circle().strokeBorder(changerPaper.opacity(0.90), lineWidth: compact ? 0 : 1.5))
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
@@ -350,7 +348,7 @@ private struct VerticalTransport: View {
                 if let mode = state.repeatMode { send(.setRepeat(mode.nextMode)) }
             } label: {
                 Image(systemName: state.repeatMode == .track ? "repeat.1" : "repeat")
-                    .font(.system(size: 21, weight: .light))
+                    .font(.system(size: compact ? 17 : 21, weight: .regular))
                     .frame(minWidth: 44, minHeight: 44)
                     .foregroundColor(state.repeatMode == .off || state.repeatMode == nil ? changerPaper.opacity(0.45) : changerPaper)
             }
@@ -364,7 +362,7 @@ private struct VerticalTransport: View {
 
     private func transport(_ symbol: String, _ label: String, _ command: PlaybackCommand) -> some View {
         Button { send(command) } label: {
-            Image(systemName: symbol).font(.system(size: 24, weight: .medium))
+            Image(systemName: symbol).font(.system(size: compact ? 19 : 24, weight: .medium))
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
         }
