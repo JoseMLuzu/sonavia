@@ -108,6 +108,9 @@ struct VerticalCDPlayer<Header: View>: View {
     let send: (PlaybackCommand) -> Void
     @ViewBuilder let header: () -> Header
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var room = false
+    @State private var roomControls = false
 
     private var track: Track? { album?.tracks.first { $0.id == state.trackID } }
     private var album: Album? { state.albumID.flatMap { catalog.album(id: $0) } }
@@ -118,15 +121,8 @@ struct VerticalCDPlayer<Header: View>: View {
             let height = geo.size.height
             let wide = width >= 720 && height >= 550 && width > height * 1.05 && !textSize.isAccessibilitySize
             if wide {
-                ZStack(alignment: .top) {
-                    VerticalMagazine(catalog: catalog, state: state, enabled: enabled,
-                                     canEject: canEject, send: send, landscape: true)
-                        .frame(width: width * 0.32, height: height)
-                        .position(x: width * 0.235, y: height / 2)
-                    stagePanel(width: width * 0.49, height: height)
-                        .position(x: width * 0.68, y: height * 0.535)
-                    header().padding(.horizontal, width * 0.04)
-                }
+                landscapePlayer(width: width, height: height)
+                    .onDisappear { room = false; roomControls = false }
             } else {
                 ScrollView {
                     VStack(spacing: 18) {
@@ -168,6 +164,85 @@ struct VerticalCDPlayer<Header: View>: View {
         .background {
             StageLighting(album: album, catalog: catalog, playing: state.phase == .playing, showcase: false, graphite: true).ignoresSafeArea()
         }
+    }
+
+    private func landscapePlayer(width: CGFloat, height: CGFloat) -> some View {
+        let controlsVisible = !room || roomControls
+        return ZStack(alignment: .top) {
+            if room {
+                Button {
+                    withAnimation(reduced ? nil : .easeInOut(duration: 0.22)) { roomControls.toggle() }
+                } label: {
+                    RoomLighting(album: album, catalog: catalog, playing: state.phase == .playing)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(roomControls ? "Hide playback controls" : "Show playback controls")
+            }
+
+            VerticalMagazine(catalog: catalog, state: state, enabled: enabled, canEject: canEject,
+                             send: send, landscape: true, controlsVisible: controlsVisible)
+                .frame(width: width * 0.32, height: height)
+                .position(x: width * (room ? 0.36 : 0.235), y: height / 2)
+                .allowsHitTesting(controlsVisible)
+                .accessibilityHidden(!controlsVisible)
+
+            if room {
+                roomDetails(width: width * 0.30)
+                    .position(x: width * 0.70, y: height * 0.73)
+            } else {
+                stagePanel(width: width * 0.49, height: height)
+                    .position(x: width * 0.68, y: height * 0.535)
+            }
+
+            if controlsVisible {
+                header().padding(.horizontal, width * 0.04)
+                Button {
+                    withAnimation(reduced ? nil : .easeInOut(duration: 0.30)) {
+                        room.toggle()
+                        roomControls = false
+                    }
+                } label: {
+                    Label(room ? "Exit Room" : "Room", systemImage: "lamp.table")
+                        .font(.subheadline)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 26)
+            }
+        }
+    }
+
+    private func roomDetails(width: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            if let album = album {
+                Text(track?.title ?? album.title)
+                    .font(.system(size: 27, weight: .regular, design: .serif))
+                    .foregroundColor(changerPaper.opacity(0.90))
+                    .accessibilityAddTraits(.isHeader)
+                Text(album.artist)
+                    .font(.subheadline)
+                    .foregroundColor(changerPaper.opacity(0.69))
+            }
+
+            if let message = state.error ?? (!enabled ? "Disconnected" : nil) {
+                Text(message).font(.caption)
+            }
+
+            if roomControls && album != nil {
+                VerticalTransport(state: state, enabled: enabled, send: send, compact: true)
+                    .padding(.leading, -8)
+                PadTrackSlider(state: state, inline: false, send: send, accent: changerPaper, showsTimes: false)
+                    .id(state.trackID)
+                    .disabled(!enabled)
+            }
+        }
+        .lineLimit(2)
+        .frame(width: width, alignment: .leading)
+        .frame(height: 172, alignment: .topLeading)
+        .allowsHitTesting(roomControls)
     }
 
     private func stagePanel(width: CGFloat, height: CGFloat) -> some View {
@@ -427,6 +502,7 @@ private struct VerticalMagazine: View {
 
     private let capacity = 6
     var landscape = false
+    var controlsVisible = true
     private var pageCount: Int { max(1, (catalog.albums.count + capacity - 1) / capacity) }
     private var visibleAlbums: [Album] {
         Array(catalog.albums.dropFirst(page * capacity).prefix(capacity))
@@ -442,7 +518,11 @@ private struct VerticalMagazine: View {
                     .frame(width: rackWidth, height: rackHeight)
                     .shadow(color: .black.opacity(0.80), radius: 16, y: 13)
                 if showControls {
-                    pageControls(compact: geo.size.width < 160)
+                    if controlsVisible {
+                        pageControls(compact: geo.size.width < 160)
+                    } else {
+                        Color.clear.frame(height: 44).accessibilityHidden(true)
+                    }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -589,22 +669,28 @@ private struct VerticalMagazine: View {
                 .shadow(color: .black.opacity(0.85), radius: 3, y: 4)
 
             if let album = album, transferAlbumID != album.id {
-                Button {
-                    if selected {
-                        if state.phase == .paused || state.phase == .finished { send(.play) }
-                    } else { send(.playAlbum(album.id)) }
-                } label: {
-                    ChangerDisc(album: album, catalog: catalog,
-                                playing: enabled && selected && seatedAlbumID == album.id && state.phase == .playing)
-                        .frame(width: size * 0.94, height: size * 0.94)
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .disabled(!enabled)
-                .accessibilityLabel("Select CD, " + album.title)
-                .accessibilityValue("Disc \(position + 1)" + (selected ? ", selected" : ""))
-                .accessibilityAddTraits(selected ? .isSelected : [])
+                ChangerDisc(album: album, catalog: catalog,
+                            playing: enabled && selected && seatedAlbumID == album.id && state.phase == .playing)
+                    .frame(width: size * 0.94, height: size * 0.94)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .overlay {
+                        if controlsVisible {
+                            Button {
+                                if selected {
+                                    if state.phase == .paused || state.phase == .finished { send(.play) }
+                                } else {
+                                    send(.playAlbum(album.id))
+                                }
+                            } label: {
+                                Circle().fill(.clear).contentShape(Circle())
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(!enabled)
+                            .accessibilityLabel("Select CD, " + album.title)
+                            .accessibilityValue("Disc \(position + 1)" + (selected ? ", selected" : ""))
+                            .accessibilityAddTraits(selected ? .isSelected : [])
+                        }
+                    }
             } else {
                 VStack(spacing: 4) {
                     Circle().fill(Color(white: 0.27)).frame(width: size * 0.10)
@@ -922,6 +1008,42 @@ private struct PickupArm: View, Animatable {
                 .frame(width: size * 0.19)
         }
         .frame(width: size, height: size)
+    }
+}
+
+private struct RoomLighting: View {
+    let album: Album?
+    let catalog: AlbumCatalog
+    let playing: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    var body: some View {
+        GeometryReader { geo in
+            let size = geo.size
+            let tint = album.map { ArtCache.tint(catalog.resource(named: $0.artwork)) } ?? .clear
+            ZStack {
+                Color(red: 0.045, green: 0.035, blue: 0.030)
+                RadialGradient(colors: [
+                    Color(red: 0.36, green: 0.24, blue: 0.15),
+                    Color(red: 0.16, green: 0.11, blue: 0.078), .clear
+                ], center: UnitPoint(x: 0.30, y: 0.29), startRadius: 0, endRadius: size.width * 0.48)
+                RadialGradient(colors: [tint.opacity(0.56), tint.opacity(0.18), .clear],
+                               center: UnitPoint(x: 0.62, y: 0.42),
+                               startRadius: 0, endRadius: size.width * 0.47)
+                if playing && !reduced {
+                    SpeakerGlow(color: tint, active: true, showcase: false)
+                        .opacity(0.20)
+                }
+                Ellipse()
+                    .fill(Color(red: 0.61, green: 0.40, blue: 0.22).opacity(0.36))
+                    .frame(width: size.width * 0.47, height: size.height * 0.05)
+                    .blur(radius: size.height * 0.027)
+                    .position(x: size.width * 0.37, y: size.height * 0.91)
+                LinearGradient(colors: [.clear, .clear, .black.opacity(0.68)],
+                               startPoint: .top, endPoint: .bottom)
+            }
+            .animation(reduced ? nil : .easeInOut(duration: 0.85), value: album?.id)
+        }
     }
 }
 

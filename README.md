@@ -34,6 +34,8 @@ In CD mode, the equipment menu switches between **Vertical** and **Top-loading**
 
 On iPad, the Artwork mode button opens a framed, full-screen artwork display with a single back arrow, available for every format. Use the CD player button to open the interactive changer. The background uses the cover colors and reacts to local output levels. Return to Library for playback controls. The ellipsis beside **CD player** opens equipment, shuffle, repeat, eject and connection settings. A paired iPhone can control playback while the artwork remains on screen.
 
+In landscape on iPad, choose **Room** in the Vertical player for a dim display focused on the changer. Tap the background to show or hide playback controls. Choose **Exit Room** when the controls are visible to return to the regular player.
+
 When the iPhone controls an approved iPad, the device indicator shows the receiver's confirmed format. Format requests use the existing encrypted connection. Older builds can still receive playback commands, with format synchronization and remote eject available when both devices have updated.
 
 ## Your personal shelf
