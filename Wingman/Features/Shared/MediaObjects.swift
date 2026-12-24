@@ -5,6 +5,7 @@ struct MediaObject: View {
     let album: Album?
     let catalog: AlbumCatalog
     let format: MediaFormat
+    var showsCassetteLabel = true
 
     var body: some View {
         Group {
@@ -13,7 +14,8 @@ struct MediaObject: View {
                 if let album = album { GalleryCover(album: album, catalog: catalog) }
                 else { MediaArtwork(album: nil, catalog: catalog).aspectRatio(1, contentMode: .fit) }
             case .cassette:
-                CassetteShell(album: album, catalog: catalog, progress: 0, playing: false)
+                CassetteShell(album: album, catalog: catalog, progress: 0, playing: false,
+                              showsLabel: showsCassetteLabel)
                     .aspectRatio(format.objectRatio, contentMode: .fit)
             case .cd:
                 JewelCase(album: album, catalog: catalog)
@@ -99,6 +101,7 @@ struct CassetteShell: View {
     let catalog: AlbumCatalog
     let progress: Double
     let playing: Bool
+    var showsLabel = true
 
     var body: some View {
         GeometryReader { geo in
@@ -116,8 +119,8 @@ struct CassetteShell: View {
                     .padding(w * 0.029)
                 ZStack(alignment: .topLeading) {
                     MediaArtwork(album: album, catalog: catalog)
-                    LinearGradient(colors: [.black.opacity(0.42), .clear], startPoint: .top, endPoint: .center)
-                    if w >= 104 {
+                    if showsLabel && w >= 104 {
+                        LinearGradient(colors: [.black.opacity(0.42), .clear], startPoint: .top, endPoint: .center)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(album?.title ?? "Cassette").font(.system(size: min(20, w * 0.068), weight: .semibold))
                             if w > 200 {
@@ -293,18 +296,20 @@ struct MediaAlbumTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            MediaObject(album: album, catalog: catalog, format: format)
+            MediaObject(album: album, catalog: catalog, format: format, showsCassetteLabel: false)
             if showShelf {
                 LinearGradient(colors: [Color(white: 0.42), Color(white: 0.12)], startPoint: .top, endPoint: .bottom)
                     .frame(height: 3)
                     .shadow(color: .black, radius: 3, y: 3)
                     .padding(.horizontal, -3)
             }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(album.title).font(.caption.weight(.medium)).lineLimit(1)
-                Text(album.artist).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            if format != .cassette {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(album.title).font(.caption.weight(.medium)).lineLimit(1)
+                    Text(album.artist).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(album.title + ", " + album.artist)
