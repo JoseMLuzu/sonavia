@@ -215,6 +215,7 @@ struct PadTrackSlider: View {
     let state: PlaybackState
     let inline: Bool
     let send: (PlaybackCommand) -> Void
+    var accent: Color = .white
     @State private var scrub: Double?
 
     var body: some View {
@@ -255,13 +256,13 @@ struct PadTrackSlider: View {
             let travel = max(1, geo.size.width - knobSize)
             let fraction = min(1, max(0, (scrub ?? state.elapsed) / duration))
             ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(0.20))
+                Capsule().fill(accent.opacity(0.24))
                     .frame(height: 3)
                     .padding(.horizontal, knobSize / 2)
-                Capsule().fill(.white.opacity(0.93))
+                Capsule().fill(accent.opacity(0.93))
                     .frame(width: travel * fraction, height: 3)
                     .offset(x: knobSize / 2)
-                Circle().fill(.white)
+                Circle().fill(accent)
                     .frame(width: knobSize, height: knobSize)
                     .offset(x: travel * fraction)
             }

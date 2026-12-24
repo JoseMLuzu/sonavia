@@ -109,8 +109,6 @@ struct VerticalCDPlayer<Header: View>: View {
     @ViewBuilder let header: () -> Header
     @Environment(\.dynamicTypeSize) private var textSize
 
-    @Environment(\.accessibilityReduceMotion) private var reduced
-    @State private var showcase = false
     private var track: Track? { album?.tracks.first { $0.id == state.trackID } }
     private var album: Album? { state.albumID.flatMap { catalog.album(id: $0) } }
 
@@ -121,19 +119,19 @@ struct VerticalCDPlayer<Header: View>: View {
             let wide = width >= 720 && height >= 550 && width > height * 1.05 && !textSize.isAccessibilitySize
             if wide {
                 ZStack(alignment: .top) {
-                    HStack(spacing: 0) {
-                        VerticalMagazine(catalog: catalog, state: state, enabled: enabled,
-                                         canEject: canEject, send: send, landscape: true, showcase: showcase)
-                            .frame(width: width * 0.45)
-                        stagePanel(width: width * 0.48, height: height)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    if !showcase {
-                        header().padding(.horizontal, width * 0.038)
-                    }
+                    VerticalMagazine(catalog: catalog, state: state, enabled: enabled,
+                                     canEject: canEject, send: send, landscape: true)
+                        .frame(width: width * 0.32, height: height)
+                        .position(x: width * 0.235, y: height / 2)
+                    stagePanel(width: width * 0.49, height: height)
+                        .position(x: width * 0.655, y: height * 0.535)
+                    header().padding(.horizontal, width * 0.04)
+                    Text("Sonavia")
+                        .font(.system(size: min(38, height * 0.048), weight: .light))
+                        .padding(.top, 32)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 }
-                .onChange(of: state.albumID) { if $0 == nil { showcase = false } }
-                .onDisappear { showcase = false }
             } else {
                 ScrollView {
                     VStack(spacing: 18) {
@@ -173,75 +171,68 @@ struct VerticalCDPlayer<Header: View>: View {
         }
         .foregroundColor(changerPaper)
         .background {
-            StageLighting(album: album, catalog: catalog, playing: state.phase == .playing, showcase: showcase).ignoresSafeArea()
+            StageLighting(album: album, catalog: catalog, playing: state.phase == .playing, showcase: false, graphite: true).ignoresSafeArea()
         }
     }
 
     private func stagePanel(width: CGFloat, height: CGFloat) -> some View {
-        let titleSize = min(width * 0.112, height * (showcase ? 0.078 : 0.064))
-        let gap = min(20, height * 0.018)
-        let cover = min(width * 0.96, showcase ? height * 0.665 : height * 0.745 - 176)
-        return VStack(spacing: gap) {
-            if let album = album {
-                Button {
-                    withAnimation(reduced ? nil : .easeInOut(duration: 0.36)) { showcase.toggle() }
-                } label: {
+        let titleSize = min(38, height * 0.049)
+        let cover = min(width * 0.84, height * 0.53, height - 315)
+        let controlWidth = min(width, cover * 1.19)
+        return VStack(spacing: 0) {
+            Group {
+                if let album = album {
                     GalleryCover(album: album, catalog: catalog)
-                        .id(album.id)
-                        .transition(.opacity)
-                        .clipShape(RoundedRectangle(cornerRadius: 7))
-                        .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(
-                            LinearGradient(colors: [.white.opacity(0.52), .white.opacity(0.06), .white.opacity(0.22)],
-                                           startPoint: .topLeading, endPoint: .bottomTrailing)))
-                        .shadow(color: .black.opacity(0.54), radius: 22, y: 15)
-                        .overlay(alignment: .topTrailing) {
-                            if !showcase {
-                                Image(systemName: "arrow.up.left.and.arrow.down.right")
-                                    .font(.body.weight(.medium)).frame(width: 38, height: 38)
-                                    .background(.black.opacity(0.48), in: Circle()).padding(12)
-                            }
-                        }
-                }
-                .buttonStyle(.plain)
-                .frame(width: cover, height: cover)
-                .accessibilityLabel(showcase ? "Show controls" : "Full screen artwork")
-                .accessibilityHint("Toggle display mode")
-            } else {
-                Image(systemName: "opticaldisc")
-                    .font(.system(size: cover * 0.43, weight: .ultraLight))
-                    .foregroundStyle(.secondary)
-                    .frame(width: cover, height: cover)
+                        .accessibilityLabel(album.title + " artwork")
+                } else {
+                    ZStack {
+                        Color.white.opacity(0.035)
+                        Image(systemName: "opticaldisc")
+                            .font(.system(size: cover * 0.27, weight: .ultraLight))
+                            .foregroundColor(changerPaper.opacity(0.40))
+                    }
                     .accessibilityHidden(true)
+                }
             }
-            VStack(spacing: gap * 0.36) {
+            .frame(width: cover, height: cover)
+            .clipShape(RoundedRectangle(cornerRadius: 13))
+            .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(
+                LinearGradient(colors: [.white.opacity(0.46), .white.opacity(0.10), .white.opacity(0.27)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)))
+            .shadow(color: .black.opacity(0.60), radius: 22, y: 14)
+
+            VStack(spacing: 8) {
                 Text(track?.title ?? album?.title ?? "Choose a CD")
                     .font(.system(size: titleSize, weight: .regular))
-                    .tracking(-titleSize * 0.02).foregroundColor(.white)
                     .accessibilityAddTraits(.isHeader)
                 if let album = album {
-                    Text(album.artist)
-                        .font(.system(size: titleSize * 0.49, weight: .regular))
-                        .foregroundColor(.white.opacity(0.79))
-                }
-                if !enabled || state.error != nil || state.phase == .loading || state.phase == .paused {
-                    Text(state.error ?? (enabled ? (state.phase == .loading ? "Loading CD" : state.phase.label) : "Disconnected"))
-                        .font(.subheadline.weight(.medium)).foregroundColor(changerPaper)
+                    Text(album.artist.uppercased())
+                        .font(.system(size: titleSize * 0.46, weight: .medium))
+                        .tracking(3)
+                        .foregroundColor(changerPaper.opacity(0.68))
                 }
             }
-            .lineLimit(1).minimumScaleFactor(0.54)
-            .frame(height: titleSize * 2.05 + 15, alignment: .top)
-            .shadow(color: .black.opacity(0.55), radius: 8, y: 3)
-            if !showcase {
-                PadTrackSlider(state: state, inline: true, send: send)
-                    .frame(maxWidth: max(300, cover + 68))
-                    .id(state.trackID).disabled(!enabled)
-                VerticalTransport(state: state, enabled: enabled, send: send)
-                    .padding(.horizontal, width * 0.07)
-            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .frame(height: titleSize * 1.65, alignment: .top)
+            .padding(.top, height * 0.023)
+
+            PadTrackSlider(state: state, inline: true, send: send, accent: changerPaper)
+                .id(state.trackID)
+                .disabled(!enabled)
+                .padding(.top, height * 0.014)
+            VerticalTransport(state: state, enabled: enabled, send: send)
+                .padding(.horizontal, controlWidth * 0.045)
+                .padding(.top, height * 0.018)
+
+            Text(state.error ?? (!enabled ? "Disconnected" : state.phase == .loading ? "Loading CD" : ""))
+                .font(.caption)
+                .lineLimit(1)
+                .foregroundColor(changerPaper.opacity(0.78))
+                .frame(height: 20)
         }
-        .foregroundColor(.white)
-        .frame(width: width)
-        .padding(.top, showcase ? 0 : 60)
+        .foregroundColor(changerPaper)
+        .frame(width: controlWidth)
     }
 
     private func details(coverSize: CGFloat) -> some View {
@@ -410,7 +401,6 @@ private struct VerticalMagazine: View {
 
     private let capacity = 6
     var landscape = false
-    var showcase = false
     private var pageCount: Int { max(1, (catalog.albums.count + capacity - 1) / capacity) }
     private var visibleAlbums: [Album] {
         Array(catalog.albums.dropFirst(page * capacity).prefix(capacity))
@@ -418,9 +408,9 @@ private struct VerticalMagazine: View {
 
     var body: some View {
         GeometryReader { geo in
-            let showControls = !showcase && (pageCount > 1 || (state.albumID != nil && canEject))
-            let rackHeight = max(240, geo.size.height - (showControls ? (landscape ? 60 : 51) : 20))
-            let rackWidth = min(geo.size.width * 0.92, rackHeight * 0.267)
+            let showControls = pageCount > 1 || (state.albumID != nil && canEject)
+            let rackHeight = max(240, geo.size.height - (showControls ? (landscape ? 61 : 51) : 20))
+            let rackWidth = min(geo.size.width * 0.92, rackHeight * (landscape ? 0.277 : 0.267))
             VStack(spacing: landscape ? 10 : 3) {
                 magazine(width: rackWidth, height: rackHeight)
                     .frame(width: rackWidth, height: rackHeight)
@@ -431,7 +421,7 @@ private struct VerticalMagazine: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding(.vertical, landscape ? 20 : 0)
+        .padding(.vertical, landscape ? 13 : 0)
         .onAppear {
             if scene == .active { cue.attach(owner) }
             follow(state.albumID)
@@ -915,6 +905,7 @@ private struct StageLighting: View {
     let catalog: AlbumCatalog
     let playing: Bool
     let showcase: Bool
+    var graphite = false
     @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
@@ -928,7 +919,8 @@ private struct StageLighting: View {
                     Image(uiImage: image).resizable()
                         .frame(width: 160, height: 160)
                         .blur(radius: 20, opaque: true)
-                        .saturation(1.65).brightness(0.06)
+                        .saturation(graphite ? 0.45 : 1.65).brightness(0.06)
+                        .opacity(graphite ? 0.24 : 1)
                         .scaleEffect(x: size.width / 150, y: size.height / 150)
                         .id(album.id).transition(.opacity)
                 }
@@ -939,6 +931,7 @@ private struct StageLighting: View {
                 if let album = album {
                     SpeakerGlow(color: ArtCache.tint(catalog.resource(named: album.artwork), sampleRight: true),
                                 active: playing && !reduced, showcase: showcase)
+                        .opacity(graphite ? 0.28 : 1)
                 }
                 Ellipse().fill(changerPaper.opacity(0.23))
                     .frame(width: size.width * 0.43, height: size.height * 0.05)
