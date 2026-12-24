@@ -216,10 +216,13 @@ struct PadTrackSlider: View {
     let inline: Bool
     let send: (PlaybackCommand) -> Void
     var accent: Color = .white
+    var showsTimes = true
     @State private var scrub: Double?
 
     var body: some View {
-        if inline {
+        if !showsTimes {
+            slider
+        } else if inline {
             HStack(spacing: 12) {
                 elapsed
                 slider
@@ -252,15 +255,16 @@ struct PadTrackSlider: View {
     private var slider: some View {
         let duration = max(state.duration, 0.01)
         return GeometryReader { geo in
-            let knobSize: CGFloat = 11
+            let knobSize: CGFloat = showsTimes ? 11 : 6
+            let lineHeight: CGFloat = showsTimes ? 3 : 2
             let travel = max(1, geo.size.width - knobSize)
             let fraction = min(1, max(0, (scrub ?? state.elapsed) / duration))
             ZStack(alignment: .leading) {
                 Capsule().fill(accent.opacity(0.24))
-                    .frame(height: 3)
+                    .frame(height: lineHeight)
                     .padding(.horizontal, knobSize / 2)
                 Capsule().fill(accent.opacity(0.93))
-                    .frame(width: travel * fraction, height: 3)
+                    .frame(width: travel * fraction, height: lineHeight)
                     .offset(x: knobSize / 2)
                 Circle().fill(accent)
                     .frame(width: knobSize, height: knobSize)

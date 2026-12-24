@@ -126,11 +126,6 @@ struct VerticalCDPlayer<Header: View>: View {
                     stagePanel(width: width * 0.49, height: height)
                         .position(x: width * 0.68, y: height * 0.535)
                     header().padding(.horizontal, width * 0.04)
-                    Text("Sonavia")
-                        .font(.system(size: min(38, height * 0.048), weight: .light))
-                        .padding(.top, 32)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
                 }
             } else {
                 ScrollView {
@@ -177,7 +172,7 @@ struct VerticalCDPlayer<Header: View>: View {
 
     private func stagePanel(width: CGFloat, height: CGFloat) -> some View {
         let titleSize = min(36, height * 0.045)
-        let cover = min(width * 0.84, height * 0.53, height - 315)
+        let cover = min(width * 0.84, height * 0.56, height - 245)
         return VStack(alignment: .leading, spacing: 0) {
             Group {
                 if let album = album {
@@ -199,32 +194,39 @@ struct VerticalCDPlayer<Header: View>: View {
                 .white.opacity(0.19), lineWidth: 1))
             .shadow(color: .black.opacity(0.33), radius: 14, y: 7)
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text(track?.title ?? album?.title ?? "Choose a CD")
-                    .font(.system(size: titleSize, weight: .medium))
-                    .accessibilityAddTraits(.isHeader)
-                if let album = album {
-                    Text(album.artist)
-                        .font(.system(size: max(13, titleSize * 0.50), weight: .regular))
-                        .foregroundColor(changerPaper.opacity(0.68))
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(track?.title ?? album?.title ?? "Choose a CD")
+                        .font(.system(size: titleSize, weight: .regular))
+                        .accessibilityAddTraits(.isHeader)
+                    if let album = album {
+                        Text(album.artist)
+                            .font(.system(size: max(13, titleSize * 0.50)))
+                            .foregroundColor(changerPaper.opacity(0.68))
+                    }
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                if album != nil {
+                    VerticalTransport(state: state, enabled: enabled, send: send, compact: true)
                 }
             }
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
-            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, height * 0.023)
 
-            PadTrackSlider(state: state, inline: false, send: send, accent: changerPaper)
-                .id(state.trackID)
-                .disabled(!enabled)
-            VerticalTransport(state: state, enabled: enabled, send: send, compact: true)
-                .padding(.top, 6)
+            if album != nil {
+                PadTrackSlider(state: state, inline: false, send: send, accent: changerPaper, showsTimes: false)
+                    .id(state.trackID)
+                    .disabled(!enabled)
+            }
 
-            Text(state.error ?? (!enabled ? "Disconnected" : state.phase == .loading ? "Loading CD" : ""))
-                .font(.caption)
-                .lineLimit(1)
-                .foregroundColor(changerPaper.opacity(0.78))
-                .frame(height: 20)
+            if let message = state.error ?? (!enabled ? "Disconnected" : state.phase == .loading ? "Loading CD" : nil) {
+                Text(message)
+                    .font(.caption)
+                    .foregroundColor(changerPaper.opacity(0.78))
+                    .padding(.top, 4)
+            }
         }
         .foregroundColor(changerPaper)
         .frame(width: cover)
@@ -306,63 +308,89 @@ private struct VerticalTransport: View {
     private var active: Bool { state.phase == .playing || state.phase == .loading }
 
     var body: some View {
-        HStack(spacing: compact ? 0 : 10) {
-            Button {
-                send(.setShuffle(state.shuffleEnabled != true))
-            } label: {
-                Image(systemName: "shuffle")
-                    .font(.system(size: compact ? 17 : 21, weight: .regular))
-                    .frame(minWidth: 44, minHeight: 44)
-                    .foregroundColor(state.shuffleEnabled == true ? changerPaper : changerPaper.opacity(0.45))
+        if compact {
+            HStack(spacing: 0) {
+                previous
+                playPause
+                next
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Shuffle")
-            .accessibilityValue(state.shuffleEnabled == true ? "On" : "Off")
-            .accessibilityAddTraits(state.shuffleEnabled == true ? .isSelected : [])
-            .disabled(!enabled || state.shuffleEnabled == nil)
-
-            Spacer(minLength: 0)
-            transport("backward.end.fill", "Previous track", .previous)
-            Spacer(minLength: 0)
-
-            Button { send(active ? .pause : .play) } label: {
-                Image(systemName: active ? "pause.fill" : "play.fill")
-                    .font(.system(size: compact ? 21 : 28, weight: .medium))
-                    .frame(width: compact ? 52 : 72, height: compact ? 52 : 72)
-                    .foregroundColor(compact ? Color(white: 0.10) : changerPaper)
-                    .background(Circle().fill(compact ? changerPaper : .clear))
-                    .overlay(Circle().strokeBorder(changerPaper.opacity(0.90), lineWidth: compact ? 0 : 1.5))
-                    .contentShape(Circle())
+        } else {
+            HStack(spacing: 10) {
+                shuffle
+                Spacer(minLength: 0)
+                previous
+                Spacer(minLength: 0)
+                playPause
+                Spacer(minLength: 0)
+                next
+                Spacer(minLength: 0)
+                repeatButton
             }
-            .buttonStyle(.plain)
-            .disabled(!enabled || state.albumID == nil)
-            .accessibilityLabel(active ? "Pause" : "Resume")
-            .accessibilityIdentifier("vertical.togglePlayback")
-
-            Spacer(minLength: 0)
-            transport("forward.end.fill", "Next track", .next)
-                .disabled(state.phase == .finished)
-            Spacer(minLength: 0)
-
-            Button {
-                if let mode = state.repeatMode { send(.setRepeat(mode.nextMode)) }
-            } label: {
-                Image(systemName: state.repeatMode == .track ? "repeat.1" : "repeat")
-                    .font(.system(size: compact ? 17 : 21, weight: .regular))
-                    .frame(minWidth: 44, minHeight: 44)
-                    .foregroundColor(state.repeatMode == .off || state.repeatMode == nil ? changerPaper.opacity(0.45) : changerPaper)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Repeat")
-            .accessibilityValue(state.repeatMode?.label ?? "Unavailable")
-            .disabled(!enabled || state.repeatMode == nil)
+            .frame(maxWidth: .infinity)
         }
-        .frame(maxWidth: .infinity)
+    }
+
+    private var previous: some View {
+        transport("backward.end.fill", "Previous track", .previous)
+    }
+
+    private var next: some View {
+        transport("forward.end.fill", "Next track", .next)
+            .disabled(state.phase == .finished)
+    }
+
+    private var playPause: some View {
+        Button { send(active ? .pause : .play) } label: {
+            Image(systemName: active ? "pause.fill" : "play.fill")
+                .font(.system(size: compact ? 23 : 28, weight: .medium))
+                .frame(width: compact ? 44 : 72, height: compact ? 44 : 72)
+                .overlay {
+                    if !compact {
+                        Circle().strokeBorder(changerPaper.opacity(0.90), lineWidth: 1.5)
+                    }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled || state.albumID == nil)
+        .accessibilityLabel(active ? "Pause" : "Resume")
+        .accessibilityIdentifier("vertical.togglePlayback")
+    }
+
+    private var shuffle: some View {
+        Button {
+            send(.setShuffle(state.shuffleEnabled != true))
+        } label: {
+            Image(systemName: "shuffle")
+                .font(.system(size: 21, weight: .light))
+                .frame(minWidth: 44, minHeight: 44)
+                .foregroundColor(state.shuffleEnabled == true ? changerPaper : changerPaper.opacity(0.45))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Shuffle")
+        .accessibilityValue(state.shuffleEnabled == true ? "On" : "Off")
+        .accessibilityAddTraits(state.shuffleEnabled == true ? .isSelected : [])
+        .disabled(!enabled || state.shuffleEnabled == nil)
+    }
+
+    private var repeatButton: some View {
+        Button {
+            if let mode = state.repeatMode { send(.setRepeat(mode.nextMode)) }
+        } label: {
+            Image(systemName: state.repeatMode == .track ? "repeat.1" : "repeat")
+                .font(.system(size: 21, weight: .light))
+                .frame(minWidth: 44, minHeight: 44)
+                .foregroundColor(state.repeatMode == .off || state.repeatMode == nil ? changerPaper.opacity(0.45) : changerPaper)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Repeat")
+        .accessibilityValue(state.repeatMode?.label ?? "Unavailable")
+        .disabled(!enabled || state.repeatMode == nil)
     }
 
     private func transport(_ symbol: String, _ label: String, _ command: PlaybackCommand) -> some View {
         Button { send(command) } label: {
-            Image(systemName: symbol).font(.system(size: compact ? 19 : 24, weight: .medium))
+            Image(systemName: symbol).font(.system(size: compact ? 16 : 24, weight: .medium))
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
         }
