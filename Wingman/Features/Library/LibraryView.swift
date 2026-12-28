@@ -65,50 +65,51 @@ struct LibraryView: View {
         .foregroundColor(LibraryPalette.ink).buttonStyle(.plain)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 2) {
-                HStack {
-                    Button { presentedSheet = .turntables } label: {
-                        Label(destinationLabel, systemImage: controller.isLocal ? "iphone" : "ipad")
-                            .font(.caption.weight(.medium)).foregroundStyle(.secondary)
-                            .frame(minHeight: 44)
+                if formats.active != .vinyl {
+                    HStack {
+                        Button { presentedSheet = .turntables } label: {
+                            Label(destinationLabel, systemImage: controller.isLocal ? "iphone" : "ipad")
+                                .font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                                .frame(minHeight: 44)
+                        }
+                        .accessibilityLabel("Playback destination")
+                        .accessibilityValue(destinationLabel)
+                        Spacer()
+                        Button { showsPlayer = true } label: {
+                            Label("Player", systemImage: "play.rectangle")
+                                .font(.caption.weight(.medium)).frame(minHeight: 44)
+                        }
+                        .accessibilityLabel("Open player")
                     }
-                    .accessibilityLabel("Playback destination")
-                    .accessibilityValue(destinationLabel)
-                    Spacer()
-                    Button { showsPlayer = true } label: {
-                        Label("Player", systemImage: "play.rectangle")
-                            .font(.caption.weight(.medium)).frame(minHeight: 44)
-                    }
-                    .accessibilityLabel("Open player")
+                    .padding(.horizontal, 20)
                 }
-                .padding(.horizontal, 20)
-
                 if let code = controller.pairingCode { pairingBanner(code: code) }
                 if controller.playback.albumID != nil || !controller.isLocal {
                     MiniPlayer(catalog: catalog, controller: controller, showAlbum: { album in
-                        if openedAlbum?.id != album.id { open(album, key: "mini-" + album.id) }
+                        if formats.active == .vinyl { showsPlayer = true }
+                        else if openedAlbum?.id != album.id { open(album, key: "mini-" + album.id) }
                     }, chooseDevice: { presentedSheet = .turntables })
                     .padding(.horizontal, 12)
                 }
-                if formats.active != .vinyl {
-                    HStack {
-                        navigationButton("house.fill", "Home", selected: section == nil && openedAlbum == nil) {
-                            openedAlbum = nil
-                            section = nil
-                        }
-                        navigationButton("square.stack", "Collection", selected: section == .all && !search && openedAlbum == nil) {
-                            openedAlbum = nil
-                            browse(.all)
-                        }
-                        navigationButton("magnifyingglass", "Search", selected: section == .all && search && openedAlbum == nil) {
-                            openedAlbum = nil
-                            browse(.all, searching: true)
-                        }
-                    }.padding(.horizontal, 22)
-                }
+                Divider().overlay(LibraryPalette.line)
+                HStack {
+                    navigationButton("house.fill", "Home", selected: section == nil && openedAlbum == nil) {
+                        openedAlbum = nil
+                        section = nil
+                    }
+                    navigationButton("books.vertical", "Collection", selected: section == .all && !search && openedAlbum == nil) {
+                        openedAlbum = nil
+                        browse(.all)
+                    }
+                    navigationButton("magnifyingglass", "Search", selected: section == .all && search && openedAlbum == nil) {
+                        openedAlbum = nil
+                        browse(.all, searching: true)
+                    }
+                }.padding(.horizontal, 12)
             }
             .buttonStyle(.plain)
             .foregroundColor(LibraryPalette.ink)
-            .background { Color(white: 0.065).opacity(0.97).ignoresSafeArea(edges: .bottom) }
+            .background { Color(white: 0.065).ignoresSafeArea(edges: .bottom) }
         }
         .fullScreenCover(isPresented: $showsPlayer) {
             PhonePlayerView(catalog: catalog, controller: controller)
@@ -146,9 +147,9 @@ struct LibraryView: View {
     private func navigationButton(_ symbol: String, _ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 4) {
-                Image(systemName: symbol).font(.system(size: 18, weight: .medium))
-                Text(title).font(.caption2)
-            }.frame(maxWidth: .infinity, minHeight: 46)
+                Image(systemName: symbol).font(.system(size: 19, weight: .regular))
+                Text(title).font(.caption)
+            }.frame(maxWidth: .infinity, minHeight: 52)
                 .foregroundStyle(selected ? Color.white : Color(white: 0.62))
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -159,30 +160,213 @@ struct LibraryView: View {
     private func library(_ geometry: GeometryProxy) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
-                Text("Library").font(.largeTitle.weight(.regular)).accessibilityAddTraits(.isHeader)
+                Text("Library").font(.system(.title, design: .serif).weight(.medium)).accessibilityAddTraits(.isHeader)
                 Spacer()
                 if section == nil && openedAlbum == nil { FormatSelector(catalog: catalog) }
-                if formats.active == .vinyl { iconButton("square.grid.2x2", "All Albums") { browse(.all) } }
+                if formats.active == .vinyl {
+                    iconButton(controller.isLocal ? "iphone" : "ipad", "Playback destination") {
+                        presentedSheet = .turntables
+                    }.accessibilityValue(destinationLabel)
+                }
                 iconButton("magnifyingglass", "Search library") { browse(.all, searching: true) }
             }.padding(.horizontal, 20).padding(.top, 6)
+            if formats.active == .vinyl {
+                Divider().overlay(LibraryPalette.line).padding(.horizontal, 20).padding(.top, 10)
+            }
             ScrollView {
-                VStack(spacing: formats.active == .vinyl ? max(20, min(50, geometry.size.height * 0.053)) : 14) {
+                VStack(spacing: 14) {
                     if formats.active == .vinyl {
-                        gallery(.display, shelf.display, geometry.size.width)
-                        gallery(.played, shelf.recent, geometry.size.width)
-                        gallery(.added, shelf.albums.sorted { ($0.addedOn ?? "") > ($1.addedOn ?? "") }, geometry.size.width)
+                        vinylHome(width: max(220, geometry.size.width - 40))
                     } else {
                         if !shelf.recent.isEmpty { gallery(.played, shelf.recent, geometry.size.width) }
                         if !shelf.display.isEmpty { gallery(.display, shelf.display, geometry.size.width) }
                         formatCollection(width: geometry.size.width)
                     }
-                }.padding(.top, 16).padding(.bottom, 18)
+                }.padding(.top, formats.active == .vinyl ? 0 : 16).padding(.bottom, 18)
                 if !controller.isLocal && controller.issue != nil {
                     Button(controller.issue ?? "Turntables") { presentedSheet = .turntables }.font(.footnote).padding()
                 }
             }
-        }.background(GalleryAtmosphere(albums: [ambient[GallerySection.display.rawValue] ?? shelf.display.first,
-                                                  ambient[GallerySection.played.rawValue] ?? ambient[GallerySection.added.rawValue] ?? shelf.albums.last].compactMap { $0 }, catalog: catalog))
+        }.background {
+            if formats.active == .vinyl {
+                RadialGradient(colors: [Color(white: 0.115), LibraryPalette.paper],
+                               center: .center, startRadius: 0, endRadius: geometry.size.height * 0.70)
+                    .ignoresSafeArea()
+            } else {
+                GalleryAtmosphere(albums: [ambient[GallerySection.display.rawValue] ?? shelf.display.first,
+                                                  ambient[GallerySection.played.rawValue] ?? ambient[GallerySection.added.rawValue] ?? shelf.albums.last].compactMap { $0 }, catalog: catalog)
+            }
+        }
+    }
+
+    private func vinylHome(width: CGFloat) -> some View {
+        let added = shelf.albums.sorted { ($0.addedOn ?? "") > ($1.addedOn ?? "") }
+        let state = controller.playback
+        return VStack(spacing: 16) {
+            if state.phase == .paused, controller.canControlPlayback,
+               let album = shelf.albums.first(where: { $0.id == state.albumID }) {
+                resumeShelf(album, width: width)
+                let earlier = shelf.recent.filter { $0.id != album.id }
+                if !earlier.isEmpty {
+                    vinylRow("Rediscover", albums: earlier, section: .played, width: width, columns: 3)
+                }
+                if !shelf.display.isEmpty {
+                    vinylRow("Your favorites", albums: shelf.display, section: .display, width: width, columns: 3)
+                }
+            } else {
+                displayShelf(width: width)
+                if !shelf.recent.isEmpty {
+                    vinylRow("Recently played", albums: shelf.recent, section: .played, width: width, columns: 3)
+                }
+            }
+            if !added.isEmpty {
+                vinylRow("Recently added", albums: added, section: .added, width: width, columns: 2)
+            }
+        }
+        .padding(.horizontal, 20)
+    }
+
+    private func shelfHeading(_ title: String) -> some View {
+        Text(title).font(.system(.title2, design: .serif))
+            .accessibilityAddTraits(.isHeader)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var shelfEdge: some View {
+        LinearGradient(colors: [Color(white: 0.61), Color(white: 0.26), Color(white: 0.08)],
+                       startPoint: .top, endPoint: .bottom)
+            .frame(height: 5)
+            .shadow(color: .black, radius: 5, y: 4)
+            .padding(.horizontal, -9)
+    }
+
+    private func displayShelf(width: CGFloat) -> some View {
+        let albums = shelf.display
+        let small = width * 0.306
+        let large = width - small - 8
+        return VStack(spacing: 0) {
+            HStack {
+                Button { browse(.display) } label: { shelfHeading("On display") }
+                iconButton("pencil", "Arrange On Display") { presentedSheet = .reorder }
+            }
+            if let first = albums.first {
+                HStack(alignment: .bottom, spacing: 8) {
+                    sleeve(first, side: albums.count == 1 ? width : large, section: .display, record: true)
+                    if albums.count > 1 {
+                        VStack(spacing: 8) {
+                            ForEach(albums.dropFirst().prefix(2)) { album in
+                                sleeve(album, side: small, section: .display, record: false)
+                            }
+                        }
+                    }
+                }
+                shelfEdge
+            } else {
+                Button("Choose albums") { browse(.all) }
+                    .font(.subheadline).frame(minHeight: 44)
+            }
+        }
+    }
+
+    private func sleeve(_ album: Album, side: CGFloat, section: GallerySection, record: Bool) -> some View {
+        let key = "home-" + section.rawValue + album.id
+        let cover = record ? side * 0.90 : side
+        return Button { open(album, key: key) } label: {
+            ZStack(alignment: .trailing) {
+                if record {
+                    VinylDisc(album: album, catalog: catalog)
+                        .frame(width: cover * 0.96, height: cover * 0.96)
+                }
+                GalleryCover(album: album, catalog: catalog)
+                    .frame(width: cover, height: cover)
+                    .matchedGeometryEffect(id: openedAlbum != nil && sourceKey == key ? key + "-hidden" : key,
+                                           in: sleeveTransition)
+                    .overlay(alignment: .topLeading) {
+                        if section == .display && side > 100 {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(album.artist).font(.system(size: max(10, cover * 0.065), design: .serif))
+                                Text(album.title).font(.system(size: max(9, cover * 0.043)))
+                            }
+                            .lineLimit(1).minimumScaleFactor(0.8)
+                            .padding(cover * 0.055)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(LinearGradient(colors: [.black.opacity(0.53), .clear],
+                                                       startPoint: .top, endPoint: .bottom))
+                        }
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 3))
+                    .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(.white.opacity(0.25), lineWidth: 0.7))
+                    .shadow(color: .black.opacity(0.56), radius: 5, y: 3)
+                    .frame(width: side, alignment: .leading)
+            }
+        }
+        .accessibilityLabel(album.title + ", " + album.artist)
+        .contextMenu { pinButton(album, shelf: shelf) }
+    }
+
+    private func vinylRow(_ title: String, albums: [Album], section: GallerySection,
+                          width: CGFloat, columns: Int) -> some View {
+        let count = textSize.isAccessibilitySize ? 2 : columns
+        let side = (width - CGFloat(count - 1) * 12) / CGFloat(count)
+        let visible = albums.prefix(count)
+        return VStack(spacing: 0) {
+            Divider().overlay(LibraryPalette.line)
+            Button { browse(section) } label: {
+                HStack {
+                    shelfHeading(title)
+                    if albums.count > count {
+                        Label("More", systemImage: "chevron.right").font(.footnote)
+                    }
+                }.frame(minHeight: 48)
+            }
+            HStack(spacing: 12) {
+                ForEach(visible) { album in
+                    sleeve(album, side: side, section: section, record: false)
+                }
+                Spacer(minLength: 0)
+            }
+            shelfEdge
+            HStack(spacing: 12) {
+                ForEach(visible) { album in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(album.title).font(.caption.weight(.medium))
+                        Text(album.artist).font(.caption2).foregroundColor(LibraryPalette.secondary)
+                    }
+                    .lineLimit(1)
+                    .frame(width: side, alignment: .leading)
+                    .accessibilityHidden(true)
+                }
+                Spacer(minLength: 0)
+            }.padding(.top, 5)
+        }
+    }
+
+    private func resumeShelf(_ album: Album, width: CGFloat) -> some View {
+        let state = controller.playback
+        return VStack(spacing: 0) {
+            shelfHeading("Continue listening").frame(minHeight: 48)
+            HStack(spacing: 12) {
+                sleeve(album, side: width * 0.49, section: .played, record: true)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(album.tracks.first { $0.id == state.trackID }?.title ?? album.title)
+                        .font(.system(.title3, design: .serif))
+                    Text(album.artist).font(.subheadline).foregroundColor(LibraryPalette.secondary)
+                    HStack(spacing: 10) {
+                        Button { controller.command(.play) } label: {
+                            Image(systemName: "play.fill").foregroundColor(.black)
+                                .frame(width: 44, height: 44).background(LibraryPalette.ink, in: Circle())
+                        }.accessibilityLabel("Continue listening")
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(timeLabel(state.elapsed) + " / " + timeLabel(state.duration))
+                                .font(.caption.monospacedDigit())
+                            ProgressView(value: min(1, state.elapsed / max(1, state.duration)))
+                                .tint(LibraryPalette.ink)
+                        }
+                    }.padding(.top, 8)
+                }.lineLimit(1).minimumScaleFactor(0.75)
+            }
+            shelfEdge
+        }
     }
 
     private func formatCollection(width: CGFloat) -> some View {
@@ -462,8 +646,9 @@ private struct MiniPlayer: View {
         .buttonStyle(.plain)
         .foregroundColor(LibraryPalette.ink)
         .background {
-            shape.fill(.ultraThinMaterial)
-            if let album = album {
+            shape.fill(formats.active == .vinyl ? Color(white: 0.10) : Color.clear)
+            if formats.active != .vinyl { shape.fill(.ultraThinMaterial) }
+            if let album = album, formats.active != .vinyl {
                 let tint = ArtCache.tint(catalog.resource(named: album.artwork))
                 shape.fill(LinearGradient(colors: [tint.opacity(0.42), .black.opacity(0.15)],
                                           startPoint: .leading, endPoint: .trailing))
@@ -481,7 +666,10 @@ private struct MiniPlayer: View {
                         }
                 }
                 .id(state.trackID)
-                .frame(height: 2).padding(.horizontal, 20).padding(.bottom, 3)
+                .frame(height: 2)
+                .padding(.leading, formats.active == .vinyl ? 65 : 20)
+                .padding(.trailing, formats.active == .vinyl && textSize < .xxLarge ? 104 : 20)
+                .padding(.bottom, 5)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Track progress")
                 .accessibilityValue("\(timeLabel(state.elapsed)) of \(timeLabel(state.duration))")
@@ -505,7 +693,7 @@ private struct MiniPlayer: View {
                 if connected { showAlbum(album) } else { chooseDevice() }
             } label: {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.subheadline.weight(.semibold))
+                    Text(title).font(.subheadline.weight(.medium))
                     Text(subtitle(album)).font(.caption).foregroundColor(.white.opacity(0.72))
                 }
                 .multilineTextAlignment(.leading)
@@ -513,7 +701,8 @@ private struct MiniPlayer: View {
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .contentShape(Rectangle())
             }
-            .accessibilityHint(connected ? "Open \(album.title)" : "Select turntable")
+            .accessibilityHint(connected ? (formats.active == .vinyl ? "Open player" : "Open " + album.title) : "Select turntable")
+            .accessibilityIdentifier(formats.active == .vinyl && connected ? "Open player" : "Current album")
         }
     }
 
@@ -530,11 +719,13 @@ private struct MiniPlayer: View {
     private var controls: some View {
         let active = state.phase == .playing || state.phase == .loading
         return HStack(spacing: 0) {
-            iconButton("backward.end.fill", "Previous track") { controller.command(.previous) }
+            if formats.active != .vinyl {
+                iconButton("backward.end.fill", "Previous track") { controller.command(.previous) }
+            }
             iconButton(active ? "pause.fill" : "play.fill", active ? "Pause" : "Resume") {
                 controller.command(active ? .pause : .play)
             }.font(.system(size: 22, weight: .medium))
-            iconButton("forward.end.fill", "Next track") { controller.command(.next) }
+            iconButton(formats.active == .vinyl ? "forward.fill" : "forward.end.fill", "Next track") { controller.command(.next) }
                 .disabled(state.phase == .finished)
         }
         .font(.system(size: 16, weight: .medium))
