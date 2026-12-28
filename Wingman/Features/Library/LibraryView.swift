@@ -59,11 +59,12 @@ struct LibraryView: View {
                                 .id(section)
                         }
                     }
-                        .opacity(openedAlbum == nil ? 1 : 0)
-                        .allowsHitTesting(openedAlbum == nil).accessibilityHidden(openedAlbum != nil)
+                    .opacity(openedAlbum == nil ? 1 : 0)
+                    .allowsHitTesting(openedAlbum == nil).accessibilityHidden(openedAlbum != nil)
                 }
                 if let album = openedAlbum {
-                    AlbumDetailView(album: album, catalog: catalog, controller: controller,
+                    AlbumDetailView(album: album, catalog: catalog, controller: controller, shelf: shelf,
+                                    chooseDevice: { presentedSheet = .turntables },
                                     namespace: sleeveTransition, sourceKey: sourceKey, availableWidth: geometry.size.width, play: { play(album, track: $0) },
                                     back: { withAnimation(motion) { openedAlbum = nil } })
                         .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.965)))
@@ -74,30 +75,10 @@ struct LibraryView: View {
         .foregroundColor(LibraryPalette.ink).buttonStyle(.plain)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 2) {
-                if formats.active != .vinyl {
-                    HStack {
-                        Button { presentedSheet = .turntables } label: {
-                            Label(destinationLabel, systemImage: controller.isLocal ? "iphone" : "ipad")
-                                .font(.caption.weight(.medium)).foregroundStyle(.secondary)
-                                .frame(minHeight: 44)
-                        }
-                        .accessibilityLabel("Playback destination")
-                        .accessibilityValue(destinationLabel)
-                        Spacer()
-                        Button { showsPlayer = true } label: {
-                            Label("Player", systemImage: "play.rectangle")
-                                .font(.caption.weight(.medium)).frame(minHeight: 44)
-                        }
-                        .accessibilityLabel("Open player")
-                    }
-                    .padding(.horizontal, 20)
-                }
                 if let code = controller.pairingCode { pairingBanner(code: code) }
                 if controller.playback.albumID != nil || !controller.isLocal {
-                    MiniPlayer(catalog: catalog, controller: controller, showAlbum: { album in
-                        if formats.active == .vinyl { showsPlayer = true }
-                        else if openedAlbum?.id != album.id { open(album, key: "mini-" + album.id) }
-                    }, chooseDevice: { presentedSheet = .turntables })
+                    MiniPlayer(catalog: catalog, controller: controller, showPlayer: { showsPlayer = true },
+                               chooseDevice: { presentedSheet = .turntables })
                     .padding(.horizontal, 12)
                 }
                 Divider().overlay(LibraryPalette.line)
@@ -172,12 +153,15 @@ struct LibraryView: View {
                 Text("Library").font(.system(.title, design: .serif).weight(.medium)).accessibilityAddTraits(.isHeader)
                 Spacer()
                 if section == nil && openedAlbum == nil { FormatSelector(catalog: catalog) }
-                if formats.active == .vinyl {
-                    iconButton(controller.isLocal ? "iphone" : "ipad", "Playback destination") {
-                        presentedSheet = .turntables
-                    }.accessibilityValue(destinationLabel)
+                iconButton(controller.isLocal ? "iphone" : "ipad", "Playback destination") {
+                    presentedSheet = .turntables
+                }.accessibilityValue(destinationLabel)
+                if formats.active != .vinyl && controller.playback.albumID == nil {
+                    iconButton("play.rectangle", "Open player") { showsPlayer = true }
                 }
-                iconButton("magnifyingglass", "Search library") { browse(.all, searching: true) }
+                if formats.active == .vinyl {
+                    iconButton("magnifyingglass", "Search library") { browse(.all, searching: true) }
+                }
             }.padding(.horizontal, 20).padding(.top, 6)
             if formats.active == .vinyl {
                 Divider().overlay(LibraryPalette.line).padding(.horizontal, 20).padding(.top, 10)
@@ -198,9 +182,7 @@ struct LibraryView: View {
             }
         }.background {
             if formats.active == .vinyl {
-                RadialGradient(colors: [Color(white: 0.115), LibraryPalette.paper],
-                               center: .center, startRadius: 0, endRadius: geometry.size.height * 0.70)
-                    .ignoresSafeArea()
+                GalleryAtmosphere(albums: [shelf.display.first, shelf.recent.first].compactMap { $0 }, catalog: catalog)
             } else {
                 GalleryAtmosphere(albums: [ambient[GallerySection.display.rawValue] ?? shelf.display.first,
                                                   ambient[GallerySection.played.rawValue] ?? ambient[GallerySection.added.rawValue] ?? shelf.albums.last].compactMap { $0 }, catalog: catalog)
@@ -260,7 +242,14 @@ struct LibraryView: View {
             }
             if let first = albums.first {
                 HStack(alignment: .bottom, spacing: 8) {
-                    sleeve(first, side: albums.count == 1 ? width : large, section: .display, record: true)
+                    let side = albums.count == 1 ? width : large
+                    sleeve(first, side: side, section: .display, record: true)
+                        .overlay(alignment: .bottomTrailing) {
+                            if controller.canControlPlayback {
+                                AlbumPlayButton(album: first, controller: controller, compact: true)
+                                    .padding(.trailing, side * 0.10 + 10).padding(.bottom, 10)
+                            }
+                        }
                     if albums.count > 1 {
                         VStack(spacing: 8) {
                             ForEach(albums.dropFirst().prefix(2)) { album in
@@ -277,47 +266,58 @@ struct LibraryView: View {
         }
     }
 
-    private func sleeve(_ album: Album, side: CGFloat, section: GallerySection, record: Bool) -> some View {
+    private func sleeve(_ album: Album, side: CGFloat, section: GallerySection, record: Bool, caption: Bool = false) -> some View {
         let key = "home-" + section.rawValue + album.id
         let cover = record ? side * 0.90 : side
         return Button { open(album, key: key) } label: {
-            ZStack(alignment: .trailing) {
-                if record {
-                    VinylDisc(album: album, catalog: catalog)
-                        .frame(width: cover * 0.96, height: cover * 0.96)
+            VStack(alignment: .leading, spacing: 10) {
+                coverArt(album, side: side, key: key, cover: cover, record: record, lettering: section == .display && !caption)
+                if caption {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(album.title).font(.caption.weight(.medium))
+                        Text(album.artist).font(.caption2).foregroundColor(LibraryPalette.secondary)
+                    }.lineLimit(1).frame(width: side, alignment: .leading)
                 }
-                GalleryCover(album: album, catalog: catalog)
-                    .frame(width: cover, height: cover)
-                    .matchedGeometryEffect(id: openedAlbum != nil && sourceKey == key ? key + "-hidden" : key,
-                                           in: sleeveTransition)
-                    .overlay(alignment: .topLeading) {
-                        if section == .display && side > 100 {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(album.artist).font(.system(size: max(10, cover * 0.065), design: .serif))
-                                Text(album.title).font(.system(size: max(9, cover * 0.043)))
-                            }
-                            .lineLimit(1).minimumScaleFactor(0.8)
-                            .padding(cover * 0.055)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(LinearGradient(colors: [.black.opacity(0.53), .clear],
-                                                       startPoint: .top, endPoint: .bottom))
-                        }
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: 3))
-                    .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(.white.opacity(0.25), lineWidth: 0.7))
-                    .shadow(color: .black.opacity(0.56), radius: 5, y: 3)
-                    .frame(width: side, alignment: .leading)
-            }
+            }.multilineTextAlignment(.leading).contentShape(Rectangle())
         }
         .accessibilityLabel(album.title + ", " + album.artist)
         .contextMenu { pinButton(album, shelf: shelf) }
+    }
+
+    private func coverArt(_ album: Album, side: CGFloat, key: String, cover: CGFloat, record: Bool, lettering: Bool) -> some View {
+        ZStack(alignment: .trailing) {
+            if record {
+                VinylDisc(album: album, catalog: catalog)
+                    .frame(width: cover * 0.96, height: cover * 0.96)
+            }
+            GalleryCover(album: album, catalog: catalog)
+                .frame(width: cover, height: cover)
+                .matchedGeometryEffect(id: openedAlbum != nil && sourceKey == key ? key + "-hidden" : key,
+                                       in: sleeveTransition)
+                .overlay(alignment: .topLeading) {
+                    if lettering && side > 100 {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(album.artist).font(.system(size: max(10, cover * 0.065), design: .serif))
+                            Text(album.title).font(.system(size: max(9, cover * 0.043)))
+                        }
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                        .padding(cover * 0.055)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(LinearGradient(colors: [.black.opacity(0.53), .clear],
+                                                   startPoint: .top, endPoint: .bottom))
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 3))
+                .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(.white.opacity(0.25), lineWidth: 0.7))
+                .shadow(color: .black.opacity(0.56), radius: 5, y: 3)
+                .frame(width: side, alignment: .leading)
+        }
     }
 
     private func vinylRow(_ title: String, albums: [Album], section: GallerySection,
                           width: CGFloat, columns: Int) -> some View {
         let count = textSize.isAccessibilitySize ? 2 : columns
         let side = (width - CGFloat(count - 1) * 12) / CGFloat(count)
-        let visible = albums.prefix(count)
         return VStack(spacing: 0) {
             Divider().overlay(LibraryPalette.line)
             Button { browse(section) } label: {
@@ -328,25 +328,18 @@ struct LibraryView: View {
                     }
                 }.frame(minHeight: 48)
             }
-            HStack(spacing: 12) {
-                ForEach(visible) { album in
-                    sleeve(album, side: side, section: section, record: false)
-                }
-                Spacer(minLength: 0)
-            }
-            shelfEdge
-            HStack(spacing: 12) {
-                ForEach(visible) { album in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(album.title).font(.caption.weight(.medium))
-                        Text(album.artist).font(.caption2).foregroundColor(LibraryPalette.secondary)
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: 12) {
+                    ForEach(albums) { album in
+                        sleeve(album, side: side, section: section, record: false, caption: true)
                     }
-                    .lineLimit(1)
-                    .frame(width: side, alignment: .leading)
-                    .accessibilityHidden(true)
                 }
-                Spacer(minLength: 0)
-            }.padding(.top, 5)
+                .padding(.horizontal, 20)
+            }
+            .padding(.horizontal, -20)
+            .overlay(alignment: .top) {
+                shelfEdge.offset(y: side).allowsHitTesting(false)
+            }
         }
     }
 
@@ -461,14 +454,45 @@ struct LibraryView: View {
     }
 }
 
+private struct AlbumPlayButton: View {
+    let album: Album
+    @ObservedObject var controller: LibraryController
+    let compact: Bool
+    @EnvironmentObject private var formats: FormatSelectionStore
+
+    var body: some View {
+        let state = controller.playback
+        let current = controller.canControlPlayback && state.albumID == album.id
+        let pause = current && (state.phase == .playing || state.phase == .loading)
+        let resume = current && state.phase == .paused
+        let start = controller.isLocal ? "Play" : (formats.active == .vinyl ? "Play on Turntable" : "Play on iPad")
+        let title = pause ? "Pause" : resume ? "Resume" : start
+        return Button {
+            if pause || resume { controller.command(pause ? .pause : .play) }
+            else { controller.playAlbum(album.id) }
+        } label: {
+            HStack(spacing: 9) {
+                Image(systemName: pause ? "pause.fill" : "play.fill")
+                if !compact { Text(title) }
+            }
+            .font(.body.weight(.semibold)).foregroundColor(.black)
+            .frame(minWidth: 44, maxWidth: compact ? 44 : .infinity, minHeight: compact ? 44 : 50)
+            .background(Color(red: 0.99, green: 0.92, blue: 0.82), in: Capsule())
+            .shadow(color: .black.opacity(0.28), radius: 5, y: 3)
+        }.accessibilityLabel(compact ? title + " " + album.title : title)
+    }
+}
+
 private struct AlbumDetailView: View {
     let album: Album
     let catalog: AlbumCatalog
     @ObservedObject var controller: LibraryController
+    @ObservedObject var shelf: ShelfStore
+    let chooseDevice: () -> Void
     let namespace: Namespace.ID
     let sourceKey: String
     let availableWidth: CGFloat
-    let play: (String?) -> Void
+    let play: (String) -> Void
     let back: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var extracted = false
@@ -476,7 +500,15 @@ private struct AlbumDetailView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            iconButton("chevron.left", "Back", back)
+            HStack {
+                iconButton("chevron.left", "Back", back)
+                Spacer()
+                let pinned = !shelf.hidden.contains(album.id)
+                iconButton(pinned ? "pin.fill" : "pin", pinned ? "Remove from On Display" : "Pin to On Display") {
+                    shelf.togglePin(album.id)
+                }.foregroundColor(pinned ? LibraryPalette.accent : LibraryPalette.ink)
+                iconButton(controller.isLocal ? "iphone" : "ipad", "Playback destination", chooseDevice)
+            }
             ScrollView {
                 VStack(alignment: .leading, spacing: 5) {
                     if formats.active == .vinyl {
@@ -490,7 +522,7 @@ private struct AlbumDetailView: View {
                             .shadow(color: .black.opacity(0.6), radius: 12, y: 8)
                             .padding(.vertical, 18)
                     }
-                    Text(album.title).font(.largeTitle).accessibilityAddTraits(.isHeader)
+                    Text(album.title).font(.system(.largeTitle, design: .serif)).accessibilityAddTraits(.isHeader)
                     HStack {
                         Text(album.artist).foregroundStyle(.secondary)
                         Spacer()
@@ -515,11 +547,10 @@ private struct AlbumDetailView: View {
                     }.padding(.top, 18)
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
-            Button { play(nil) } label: {
-                Label(controller.isLocal ? "Play" : (formats.active == .vinyl ? "Play on Turntable" : "Play on iPad"), systemImage: "play").frame(minHeight: 50)
-            }
+            AlbumPlayButton(album: album, controller: controller, compact: false)
+                .padding(.vertical, 10)
         }
-        .padding(.horizontal, 20).background(LibraryPalette.paper.ignoresSafeArea())
+        .padding(.horizontal, 20).background { GalleryAtmosphere(albums: [album], catalog: catalog) }
         .task(id: controller.albumSendEvent) {
             guard controller.albumSendEvent?.albumID == album.id, !reduceMotion else { return }
             withAnimation(.easeOut(duration: 0.18)) { extracted = true }
@@ -610,7 +641,7 @@ private struct MiniPlayer: View {
     @EnvironmentObject private var formats: FormatSelectionStore
     let catalog: AlbumCatalog
     @ObservedObject var controller: LibraryController
-    let showAlbum: (Album) -> Void
+    let showPlayer: () -> Void
     let chooseDevice: () -> Void
 
     @Environment(\.dynamicTypeSize) private var textSize
@@ -691,16 +722,12 @@ private struct MiniPlayer: View {
     private func song(_ album: Album) -> some View {
         let track = album.tracks.first { $0.id == state.trackID }
         let title = track?.title ?? album.title
-        return HStack(spacing: 11) {
-            Button(action: chooseDevice) {
+        return Button(action: connected ? showPlayer : chooseDevice) {
+            HStack(spacing: 11) {
                 MediaObject(album: album, catalog: catalog, format: formats.active)
                     .frame(width: 44, height: 44)
                     .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-            }
-            .accessibilityLabel("Select turntable")
-            Button {
-                if connected { showAlbum(album) } else { chooseDevice() }
-            } label: {
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title).font(.subheadline.weight(.medium))
                     Text(subtitle(album)).font(.caption).foregroundColor(.white.opacity(0.72))
@@ -710,9 +737,10 @@ private struct MiniPlayer: View {
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .contentShape(Rectangle())
             }
-            .accessibilityHint(connected ? (formats.active == .vinyl ? "Open player" : "Open " + album.title) : "Select turntable")
-            .accessibilityIdentifier(formats.active == .vinyl && connected ? "Open player" : "Current album")
+            .contentShape(Rectangle())
         }
+        .accessibilityHint(connected ? "Open player" : "Select turntable")
+        .accessibilityIdentifier(connected ? "Open player" : "Playback destination")
     }
 
     private func subtitle(_ album: Album) -> String {
