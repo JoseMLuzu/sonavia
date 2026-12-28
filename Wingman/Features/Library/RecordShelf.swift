@@ -130,7 +130,6 @@ struct AlbumBrowser: View {
     let open: (Album, String) -> Void
     let back: () -> Void
     let edit: () -> Void
-    let startSearch: Bool
 
     @AppStorage("gallery.columns") private var columns = 3
     @AppStorage("gallery.list") private var list = false
@@ -261,8 +260,6 @@ struct AlbumBrowser: View {
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.horizontal, 16).background(Color(white: 0.035))
-            .onAppear { if startSearch { searchFocused = true } }
-            .onChange(of: startSearch) { if $0 { searchFocused = true } }
         }
     }
 

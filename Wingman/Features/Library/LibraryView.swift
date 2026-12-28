@@ -5,7 +5,7 @@ private enum LibraryPalette {
     static let ink = Color(white: 0.95)
     static let secondary = Color(white: 0.68)
     static let line = Color.white.opacity(0.14)
-    static let accent = Color(white: 0.87)
+    static let accent = Color(red: 1, green: 0.79, blue: 0.55)
     static let paper = Color(white: 0.04)
 }
 
@@ -32,6 +32,7 @@ struct LibraryView: View {
     @Namespace private var sleeveTransition
     @State private var sourceKey = ""
     @State private var search = false
+    @State private var query = ""
     @State private var ambient: [String: Album] = [:]
 
     init(catalog: AlbumCatalog, controller: LibraryController) {
@@ -48,8 +49,16 @@ struct LibraryView: View {
                     .accessibilityHidden(section != nil || openedAlbum != nil)
                     .allowsHitTesting(section == nil && openedAlbum == nil)
                 if let section = section {
-                    AlbumBrowser(section: section, catalog: catalog, shelf: shelf, namespace: sleeveTransition, liftedKey: openedAlbum == nil ? nil : sourceKey, open: open,
-                                 back: { self.section = nil }, edit: { presentedSheet = .reorder }, startSearch: search)
+                    Group {
+                        if search {
+                            LibrarySearch(catalog: catalog, shelf: shelf, query: $query, open: open, play: play)
+                        } else {
+                            AlbumBrowser(section: section, catalog: catalog, shelf: shelf, namespace: sleeveTransition,
+                                         liftedKey: openedAlbum == nil ? nil : sourceKey, open: open,
+                                         back: { self.section = nil }, edit: { presentedSheet = .reorder })
+                                .id(section)
+                        }
+                    }
                         .opacity(openedAlbum == nil ? 1 : 0)
                         .allowsHitTesting(openedAlbum == nil).accessibilityHidden(openedAlbum != nil)
                 }
@@ -93,15 +102,15 @@ struct LibraryView: View {
                 }
                 Divider().overlay(LibraryPalette.line)
                 HStack {
-                    navigationButton("house.fill", "Home", selected: section == nil && openedAlbum == nil) {
+                    navigationButton("house.fill", "Home", selected: section != .all) {
                         openedAlbum = nil
                         section = nil
                     }
-                    navigationButton("books.vertical", "Collection", selected: section == .all && !search && openedAlbum == nil) {
+                    navigationButton("books.vertical", "Collection", selected: section == .all && !search) {
                         openedAlbum = nil
                         browse(.all)
                     }
-                    navigationButton("magnifyingglass", "Search", selected: section == .all && search && openedAlbum == nil) {
+                    navigationButton("magnifyingglass", "Search", selected: section == .all && search) {
                         openedAlbum = nil
                         browse(.all, searching: true)
                     }
@@ -150,7 +159,7 @@ struct LibraryView: View {
                 Image(systemName: symbol).font(.system(size: 19, weight: .regular))
                 Text(title).font(.caption)
             }.frame(maxWidth: .infinity, minHeight: 52)
-                .foregroundStyle(selected ? Color.white : Color(white: 0.62))
+                .foregroundStyle(selected ? LibraryPalette.accent : Color(white: 0.62))
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -933,5 +942,83 @@ private struct PhonePlayerView: View {
             }
         }
         .preferredColorScheme(.dark)
+    }
+}
+private struct LibrarySearch: View {
+    let catalog: AlbumCatalog
+    @ObservedObject var shelf: ShelfStore
+    @Binding var query: String
+    let open: (Album, String) -> Void
+    let play: (Album, String?) -> Void
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let suggestions = shelf.recent.isEmpty ? shelf.display : shelf.recent
+        let albums = term.isEmpty ? (suggestions.isEmpty ? shelf.albums : suggestions) :
+            shelf.albums.filter { $0.title.localizedStandardContains(term) || $0.artist.localizedStandardContains(term) }
+        let songs: [(Album, Track)] = term.isEmpty ? [] : shelf.albums.flatMap { album in
+            album.tracks.filter { $0.title.localizedStandardContains(term) }.map { (album, $0) }
+        }
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("Search").font(.system(.title, design: .serif)).accessibilityAddTraits(.isHeader)
+            HStack {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("Search", text: $query, prompt: Text("Albums, artists or songs"))
+                    .focused($focused).autocorrectionDisabled().submitLabel(.search)
+                    .accessibilityLabel("Search")
+                if !query.isEmpty {
+                    iconButton("xmark.circle.fill", "Clear search") { query = ""; focused = true }
+                }
+            }
+            .padding(.horizontal, 12).frame(minHeight: 48)
+            .background(.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 14))
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 8) {
+                    if albums.isEmpty && songs.isEmpty {
+                        Text("No matches").foregroundStyle(.secondary).padding(.vertical)
+                    }
+                    if !songs.isEmpty {
+                        heading("Songs")
+                        ForEach(songs, id: \.1.id) { album, track in
+                            Button {
+                                focused = false
+                                play(album, track.id)
+                            } label: {
+                                HStack(spacing: 12) {
+                                    GalleryCover(album: album, catalog: catalog).frame(width: 48, height: 48)
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(track.title).font(.subheadline.weight(.medium))
+                                        Text(album.artist).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "play.fill").foregroundColor(LibraryPalette.accent)
+                                }.contentShape(Rectangle())
+                            }.accessibilityLabel("Play " + track.title + ", " + album.artist)
+                        }
+                    }
+                    if !albums.isEmpty {
+                        heading(term.isEmpty && !suggestions.isEmpty ? (shelf.recent.isEmpty ? "On display" : "Recently played") : "Albums")
+                        ForEach(albums) { album in
+                            Button {
+                                focused = false
+                                open(album, "search-" + album.id)
+                            } label: {
+                                HStack {
+                                    ShelfRecordRow(album: album, catalog: catalog)
+                                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                                }.contentShape(Rectangle())
+                            }.contextMenu { pinButton(album, shelf: shelf) }
+                        }
+                    }
+                }
+            }.scrollDismissesKeyboard(.interactively)
+        }
+        .padding(.horizontal, 20).padding(.top, 10)
+        .onAppear { focused = true }
+    }
+
+    private func heading(_ title: String) -> some View {
+        Text(title).font(.system(.title2, design: .serif)).padding(.vertical, 6).accessibilityAddTraits(.isHeader)
     }
 }
